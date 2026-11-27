@@ -68,14 +68,14 @@ The UI implements a Material Design 3 dark purple scheme — all tokens live in 
 
 | Token | Value | Role |
 | --- | :---: | --- |
-| Primary | `![](https://img.shields.io/badge/D0BCFF-D0BCFF?style=flat-square&labelColor=D0BCFF)` `#D0BCFF` | Filled buttons, orb, active nav |
-| On Primary | `![](https://img.shields.io/badge/381E72-381E72?style=flat-square&labelColor=381E72)` `#381E72` | Icons on primary surfaces |
-| Primary Container | `![](https://img.shields.io/badge/4F378B-4F378B?style=flat-square&labelColor=4F378B)` `#4F378B` | Secondary container accents |
-| Background | `![](https://img.shields.io/badge/141314-141314?style=flat-square&labelColor=141314)` `#141314` | Window background |
-| Surface | `![](https://img.shields.io/badge/1C1B1F-1C1B1F?style=flat-square&labelColor=1C1B1F)` `#1C1B1F` | Title bar, nav bar |
-| Surface Container High | `![](https://img.shields.io/badge/2B2930-2B2930?style=flat-square&labelColor=2B2930)` `#2B2930` | Cards, segmented toggles |
-| On Surface Variant | `![](https://img.shields.io/badge/CAC4D0-CAC4D0?style=flat-square&labelColor=CAC4D0)` `#CAC4D0` | Secondary text |
-| Error | `![](https://img.shields.io/badge/FFB4AB-FFB4AB?style=flat-square&labelColor=FFB4AB)` `#FFB4AB` | Error state |
+| Primary | ![](https://img.shields.io/badge/D0BCFF-D0BCFF?style=flat-square&labelColor=D0BCFF) `#D0BCFF` | Filled buttons, orb, active nav |
+| On Primary | ![](https://img.shields.io/badge/381E72-381E72?style=flat-square&labelColor=381E72) `#381E72` | Icons on primary surfaces |
+| Primary Container | ![](https://img.shields.io/badge/4F378B-4F378B?style=flat-square&labelColor=4F378B) `#4F378B` | Secondary container accents |
+| Background | ![](https://img.shields.io/badge/141314-141314?style=flat-square&labelColor=141314) `#141314` | Window background |
+| Surface | ![](https://img.shields.io/badge/1C1B1F-1C1B1F?style=flat-square&labelColor=1C1B1F) `#1C1B1F` | Title bar, nav bar |
+| Surface Container High | ![](https://img.shields.io/badge/2B2930-2B2930?style=flat-square&labelColor=2B2930) `#2B2930` | Cards, segmented toggles |
+| On Surface Variant | ![](https://img.shields.io/badge/CAC4D0-CAC4D0?style=flat-square&labelColor=CAC4D0) `#CAC4D0` | Secondary text |
+| Error | ![](https://img.shields.io/badge/FFB4AB-FFB4AB?style=flat-square&labelColor=FFB4AB) `#FFB4AB` | Error state |
 
 ---
 
