@@ -12,4 +12,9 @@
     <ProjectReference Include="..\Subscriptions\VpnSubscriptions.csproj" />
     <ProjectReference Include="..\Qr\VpnQr.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Ship the sing-box core + wintun driver next to the exe so FindSingBox() resolves them -->
+    <None Include="..\..\assets\sing-box.exe" CopyToOutputDirectory="PreserveNewest" Link="sing-box.exe" />
+    <None Include="..\..\assets\wintun.dll" CopyToOutputDirectory="PreserveNewest" Link="wintun.dll" />
+  </ItemGroup>
 </Project>

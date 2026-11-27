@@ -22,18 +22,21 @@ public sealed class Subscription
     public List<VpnCore.VlessProfile> Profiles { get; set; } = new();
 }
 
-public sealed class SubscriptionService
+public sealed class SubscriptionService : IDisposable
 {
     private readonly HttpClient _http;
     private readonly string _file;
     private List<Subscription> _subs = new();
 
-    public SubscriptionService()
+    public SubscriptionService(string? dataDirectory = null)
     {
         _http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("VpnClient/1.0");
-        Directory.CreateDirectory(VpnCore.AppPaths.DataDirectory);
-        _file = Path.Combine(VpnCore.AppPaths.DataDirectory, "subscriptions.json");
+        var dir = string.IsNullOrWhiteSpace(dataDirectory)
+            ? VpnCore.AppPaths.DataDirectory
+            : dataDirectory;
+        Directory.CreateDirectory(dir);
+        _file = Path.Combine(dir, "subscriptions.json");
         Load();
     }
 
@@ -92,7 +95,8 @@ public sealed class SubscriptionService
 
     public void AddLocalLink(string link)
     {
-        var sub = _subs.FirstOrDefault(s => s.IsLocal) ?? new Subscription { Name = "Local", IsLocal = true };
+        var sub = _subs.FirstOrDefault(s => s.IsLocal && s.Name == "Local")
+                  ?? new Subscription { Name = "Local", IsLocal = true };
         if (!_subs.Contains(sub)) _subs.Add(sub);
         var r = VpnCore.VlessParser.Parse(link);
         if (r.IsSuccess && r.Profile != null)
@@ -108,6 +112,16 @@ public sealed class SubscriptionService
         _subs.Add(sub);
         Save();
         return sub;
+    }
+
+
+    public bool RemoveProfile(VpnCore.VlessProfile profile)
+    {
+        var sub = _subs.FirstOrDefault(s => s.Profiles.Contains(profile));
+        if (sub == null) return false;
+        sub.Profiles.Remove(profile);
+        Save();
+        return true;
     }
 
     private async Task<string> FetchAsync(string url)
@@ -145,7 +159,8 @@ public sealed class SubscriptionService
             var line = rawLine.Trim();
             if (string.IsNullOrEmpty(line)) continue;
             if (line.StartsWith("#") || line.StartsWith("//")) continue;
-            if (!line.StartsWith("vless://", StringComparison.OrdinalIgnoreCase))
+            if (!line.StartsWith("vless://", StringComparison.OrdinalIgnoreCase) &&
+                !line.StartsWith("ss://", StringComparison.OrdinalIgnoreCase))
             {
                 // skip unsupported, log first 200? We'll skip
                 continue;
@@ -160,14 +175,14 @@ public sealed class SubscriptionService
     {
         var s = input.Replace("\n", "").Replace("\r", "").Trim();
         // if contains spaces/newlines maybe not base64; attempt
-        if (s.Contains("vless://")) return null; // plain text
+        if (s.Contains("vless://") || s.Contains("ss://")) return null; // plain text
         try
         {
             var b = s.Replace("-", "+").Replace("_", "/");
             switch (b.Length % 4) { case 2: b += "=="; break; case 3: b += "="; break; }
             var bytes = Convert.FromBase64String(b);
             var txt = Encoding.UTF8.GetString(bytes);
-            if (txt.Contains("vless://") || txt.Contains("\n")) return txt;
+            if (txt.Contains("vless://") || txt.Contains("ss://") || txt.Contains("\n")) return txt;
             return null;
         }
         catch { return null; }
@@ -183,6 +198,26 @@ public sealed class SubscriptionService
         return list;
     }
 
-    private static bool Dup(VpnCore.VlessProfile a, VpnCore.VlessProfile b) =>
-        a.Host == b.Host && a.Port == b.Port && a.Uuid == b.Uuid && a.Sni == b.Sni;
+    private static bool Dup(VpnCore.VlessProfile a, VpnCore.VlessProfile b)
+    {
+        if (a.Kind != b.Kind) return false;
+        if (a.Kind == VpnCore.ProxyKind.Shadowsocks)
+        {
+            return string.Equals(a.Host, b.Host, StringComparison.OrdinalIgnoreCase)
+                && a.Port == b.Port
+                && string.Equals(a.SsMethod, b.SsMethod, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(a.SsPassword, b.SsPassword, StringComparison.Ordinal)
+                && a.ShadowTlsPort == b.ShadowTlsPort
+                && string.Equals(a.ShadowTlsPassword ?? string.Empty, b.ShadowTlsPassword ?? string.Empty, StringComparison.Ordinal)
+                && string.Equals(a.ShadowTlsSni ?? string.Empty, b.ShadowTlsSni ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+                && a.ShadowTlsVersion == b.ShadowTlsVersion;
+        }
+
+        return a.Host == b.Host && a.Port == b.Port && a.Uuid == b.Uuid && a.Sni == b.Sni;
+    }
+
+    public void Dispose()
+    {
+        _http.Dispose();
+    }
 }

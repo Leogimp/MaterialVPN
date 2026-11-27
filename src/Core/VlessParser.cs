@@ -13,8 +13,10 @@ public static class VlessParser
             return VlessParseResult.Fail("Input is empty.");
 
         input = input.Trim();
+        if (input.StartsWith("ss://", StringComparison.OrdinalIgnoreCase))
+            return ParseShadowsocks(input);
         if (!input.StartsWith("vless://", StringComparison.OrdinalIgnoreCase))
-            return VlessParseResult.Fail("Unsupported scheme; expected vless://.");
+            return VlessParseResult.Fail("Unsupported scheme; expected vless:// or ss://.");
 
         Uri uri;
         try
@@ -119,6 +121,143 @@ public static class VlessParser
         return VlessParseResult.Ok(profile);
     }
 
+    /// <summary>Parses Shadowsocks links (SIP002 and legacy full-base64), e.g.
+    /// ss://base64(method:password)@host:port#name.</summary>
+    private static VlessParseResult ParseShadowsocks(string input)
+    {
+        var rest = input["ss://".Length..];
+        if (rest.Length == 0)
+            return VlessParseResult.Fail("Empty ss:// link.");
+
+        // split off the name fragment
+        string name = string.Empty;
+        var hashIdx = rest.IndexOf('#');
+        if (hashIdx >= 0)
+        {
+            name = Uri.UnescapeDataString(rest[(hashIdx + 1)..]);
+            rest = rest[..hashIdx];
+        }
+        // strip query (plugin params etc.)
+        var qIdx = rest.IndexOf('?');
+        string? query = qIdx >= 0 ? rest[(qIdx + 1)..] : null;
+        if (qIdx >= 0) rest = rest[..qIdx];
+
+        string userInfo;
+        string hostPart;
+        var atIdx = rest.LastIndexOf('@');
+        if (atIdx >= 0)
+        {
+            userInfo = rest[..atIdx];
+            hostPart = rest[(atIdx + 1)..];
+        }
+        else
+        {
+            // legacy: whole thing is base64 of method:password@host:port
+            var decoded = DecodeBase64(rest);
+            if (string.IsNullOrEmpty(decoded) || !decoded.Contains('@'))
+                return VlessParseResult.Fail("Invalid ss:// link: cannot decode.");
+            var innerAt = decoded.LastIndexOf('@');
+            userInfo = decoded[..innerAt];
+            hostPart = decoded[(innerAt + 1)..];
+        }
+
+        // userinfo = method:password (base64url or URL-encoded plain)
+        string userInfoDecoded;
+        if (userInfo.Contains(':') && !LooksBase64(userInfo))
+            userInfoDecoded = Uri.UnescapeDataString(userInfo);
+        else
+        {
+            userInfoDecoded = DecodeBase64(userInfo);
+            if (string.IsNullOrEmpty(userInfoDecoded) || !userInfoDecoded.Contains(':'))
+                userInfoDecoded = Uri.UnescapeDataString(userInfo);
+        }
+        var sep = userInfoDecoded.IndexOf(':');
+        if (sep <= 0)
+            return VlessParseResult.Fail("Invalid ss:// link: expected method:password.");
+        var method = userInfoDecoded[..sep];
+        var password = userInfoDecoded[(sep + 1)..];
+
+        // host:port (IPv6 in brackets supported)
+        string host;
+        int port;
+        if (hostPart.StartsWith("["))
+        {
+            var close = hostPart.IndexOf(']');
+            if (close < 0) return VlessParseResult.Fail("Invalid ss:// link: unterminated IPv6 host.");
+            host = hostPart[1..close];
+            var rest2 = hostPart[(close + 1)..];
+            if (!rest2.StartsWith(":") || !int.TryParse(rest2[1..], out port))
+                return VlessParseResult.Fail("Invalid ss:// link: missing port.");
+        }
+        else
+        {
+            var colon = hostPart.LastIndexOf(':');
+            if (colon < 0 || !int.TryParse(hostPart[(colon + 1)..], out port))
+                return VlessParseResult.Fail("Invalid ss:// link: missing port.");
+            host = hostPart[..colon];
+        }
+        if (host.Length == 0 || port is <= 0 or > 65535)
+            return VlessParseResult.Fail("Invalid ss:// link: bad host/port.");
+
+        var profile = new VlessProfile
+        {
+            Kind = ProxyKind.Shadowsocks,
+            Host = host,
+            Port = port,
+            SsMethod = method,
+            SsPassword = password,
+            Name = string.IsNullOrEmpty(name) ? host : name,
+            Encryption = "none"
+        };
+
+        // optional query params (non-standard extensions)
+        if (query != null)
+        {
+            foreach (var kv in ParseQuery(query))
+            {
+                switch (kv.Key.ToLowerInvariant())
+                {
+                    case "shadowtls-port": if (int.TryParse(kv.Value, out var sp)) profile.ShadowTlsPort = sp; break;
+                    case "shadowtls-password": profile.ShadowTlsPassword = kv.Value; break;
+                    case "shadowtls-sni": profile.ShadowTlsSni = kv.Value; break;
+                    case "shadowtls-version": if (int.TryParse(kv.Value, out var sv)) profile.ShadowTlsVersion = sv; break;
+                    default: profile.UnknownParams[kv.Key] = kv.Value; break;
+                }
+            }
+        }
+
+        profile.Uuid = StableShadowsocksUuid(profile.Host, profile.Port, profile.SsMethod, profile.SsPassword,
+            profile.ShadowTlsPort, profile.ShadowTlsPassword, profile.ShadowTlsSni, profile.ShadowTlsVersion);
+
+        return VlessParseResult.Ok(profile);
+    }
+
+    public static Guid StableShadowsocksUuid(string host, int port, string method, string password,
+        int? shadowTlsPort, string? shadowTlsPassword, string? shadowTlsSni, int shadowTlsVersion)
+    {
+        var key = string.Join("\n",
+            host?.ToLowerInvariant() ?? string.Empty,
+            port.ToString(),
+            method?.ToLowerInvariant() ?? string.Empty,
+            password ?? string.Empty,
+            shadowTlsPort?.ToString() ?? string.Empty,
+            shadowTlsPassword ?? string.Empty,
+            shadowTlsSni?.ToLowerInvariant() ?? string.Empty,
+            shadowTlsVersion.ToString());
+        var bytes = System.Security.Cryptography.MD5.HashData(Encoding.UTF8.GetBytes(key));
+        return new Guid(bytes);
+    }
+
+    private static bool LooksBase64(string s)
+    {
+        foreach (var c in s)
+        {
+            if (!(char.IsAsciiLetterOrDigit(c) || c == '+' || c == '/' || c == '-' || c == '_' || c == '='))
+                return false;
+        }
+        return true;
+    }
+
     private static bool IsTruthy(string v) =>
         v.Equals("true", StringComparison.OrdinalIgnoreCase) || v == "1" || v.Equals("yes", StringComparison.OrdinalIgnoreCase);
 
@@ -126,7 +265,6 @@ public static class VlessParser
     {
         "ws" => VlessTransport.Ws,
         "grpc" => VlessTransport.Grpc,
-        "h2" or "http" when false => VlessTransport.H2,
         "h2" => VlessTransport.H2,
         "http" => VlessTransport.Http,
         "httpupgrade" => VlessTransport.HttpUpgrade,

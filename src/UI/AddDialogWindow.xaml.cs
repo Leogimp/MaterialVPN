@@ -15,4 +15,6 @@ public partial class AddDialogWindow : Window
         Input = InputBox.Text;
         DialogResult = true;
     }
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
 }

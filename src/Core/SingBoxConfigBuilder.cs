@@ -11,28 +11,34 @@ public static class SingBoxConfigBuilder
     /// <summary>Local clash API controller used by the UI to read live traffic stats.</summary>
     public const string ClashApiEndpoint = "127.0.0.1:19090";
 
-    public static string Build(VlessProfile p, int mtu = 1400, string stack = "system")
+    public static string Build(VlessProfile p, int mtu = 1400, string stack = "system", string? clashApiSecret = null)
     {
         if (p == null) throw new ArgumentNullException(nameof(p));
         if (mtu <= 0) mtu = 1400;
+        stack = NormalizeStack(stack);
 
-        var tls = BuildTls(p);
-        var transport = BuildTransport(p);
-
-        var vlessOutbound = new Dictionary<string, object?>
+        // ShadowTLS chain first (Shadowsocks dialed through it)
+        string? shadowTlsTag = null;
+        var outbounds = new List<object?>();
+        if (p.Kind == ProxyKind.Shadowsocks && p.ShadowTlsPort is int stlsPort && !string.IsNullOrEmpty(p.ShadowTlsPassword))
         {
-            ["type"] = "vless",
-            ["tag"] = "proxy",
-            ["server"] = p.Host,
-            ["server_port"] = p.Port,
-            ["uuid"] = p.Uuid.ToString(),
-        };
-        if (!string.IsNullOrEmpty(p.Flow)) vlessOutbound["flow"] = p.Flow;
-        if (tls != null) vlessOutbound["tls"] = tls;
-        if (transport != null) vlessOutbound["transport"] = transport;
-        // multiplex absent by default
+            outbounds.Add(new Dictionary<string, object?>
+            {
+                ["type"] = "shadowtls",
+                ["tag"] = "shadowtls-out",
+                ["server"] = p.Host,
+                ["server_port"] = stlsPort,
+                ["version"] = p.ShadowTlsVersion,
+                ["password"] = p.ShadowTlsPassword,
+                ["tls"] = new Dictionary<string, object?> { ["enabled"] = true, ["server_name"] = string.IsNullOrEmpty(p.ShadowTlsSni) ? p.Host : p.ShadowTlsSni }
+            });
+            shadowTlsTag = "shadowtls-out";
+        }
 
+        var proxyOutbound = p.Kind == ProxyKind.Shadowsocks ? BuildShadowsocks(p, shadowTlsTag) : BuildVless(p);
+        outbounds.Add(proxyOutbound);
         var directOutbound = new Dictionary<string, object?> { ["type"] = "direct", ["tag"] = "direct" };
+        outbounds.Add(directOutbound);
 
         var config = new Dictionary<string, object?>
         {
@@ -61,10 +67,14 @@ public static class SingBoxConfigBuilder
                     ["mtu"] = mtu
                 }
             },
-            ["outbounds"] = new object[] { vlessOutbound, directOutbound },
+            ["outbounds"] = outbounds.ToArray(),
             ["experimental"] = new Dictionary<string, object?>
             {
-                ["clash_api"] = new Dictionary<string, object?> { ["external_controller"] = ClashApiEndpoint }
+                ["clash_api"] = new Dictionary<string, object?>
+                {
+                    ["external_controller"] = ClashApiEndpoint,
+                    ["secret"] = string.IsNullOrEmpty(clashApiSecret) ? null : clashApiSecret
+                }
             },
             ["route"] = new Dictionary<string, object?>
             {
@@ -82,6 +92,52 @@ public static class SingBoxConfigBuilder
 
         var opts = new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
         return JsonSerializer.Serialize(config, opts);
+    }
+
+    private static string NormalizeStack(string? stack)
+    {
+        return stack?.Trim().ToLowerInvariant() switch
+        {
+            "system" => "system",
+            "gvisor" => "gvisor",
+            "mixed" => "mixed",
+            _ => "system"
+        };
+    }
+
+    private static Dictionary<string, object?> BuildVless(VlessProfile p)
+    {
+        var tls = BuildTls(p);
+        var transport = BuildTransport(p);
+
+        var vlessOutbound = new Dictionary<string, object?>
+        {
+            ["type"] = "vless",
+            ["tag"] = "proxy",
+            ["server"] = p.Host,
+            ["server_port"] = p.Port,
+            ["uuid"] = p.Uuid.ToString(),
+        };
+        if (!string.IsNullOrEmpty(p.Flow)) vlessOutbound["flow"] = p.Flow;
+        if (tls != null) vlessOutbound["tls"] = tls;
+        if (transport != null) vlessOutbound["transport"] = transport;
+        // multiplex absent by default
+        return vlessOutbound;
+    }
+
+    private static Dictionary<string, object?> BuildShadowsocks(VlessProfile p, string? detourTag)
+    {
+        var ss = new Dictionary<string, object?>
+        {
+            ["type"] = "shadowsocks",
+            ["tag"] = "proxy",
+            ["server"] = p.Host,
+            ["server_port"] = p.Port,
+            ["method"] = p.SsMethod,
+            ["password"] = p.SsPassword,
+        };
+        if (detourTag != null) ss["detour"] = detourTag;
+        return ss;
     }
 
     private static Dictionary<string, object?> BuildServerRouteRule(VlessProfile p)
@@ -140,10 +196,10 @@ public static class SingBoxConfigBuilder
         }
     }
 
-    public static void WriteDebug(VlessProfile p, string? path = null)
+    public static void WriteDebug(VlessProfile p, int mtu = 1400, string stack = "system", string? path = null, string? clashApiSecret = null)
     {
         path ??= Path.Combine(AppPaths.DataDirectory, "config.debug.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, Build(p));
+        File.WriteAllText(path, Build(p, mtu, stack, clashApiSecret));
     }
 }

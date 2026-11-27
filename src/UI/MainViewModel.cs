@@ -30,6 +30,32 @@ public sealed class RelayCommand : ICommand
     public void Execute(object? p) => _execute(p);
 }
 
+public sealed class NodeTab : INotifyPropertyChanged
+{
+    private bool _isSelected;
+    public string Name { get; }
+    public Subscription? Subscription { get; }
+    public bool IsManual => Subscription == null;
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected == value) return;
+            _isSelected = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public NodeTab(string name, Subscription? subscription)
+    {
+        Name = name;
+        Subscription = subscription;
+    }
+}
+
 public sealed class MainViewModel : INotifyPropertyChanged
 {
     public const string GlyphPower = "\uE7E8";   // power button
@@ -47,8 +73,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private ulong _lastDown;
     private ulong _lastUp;
     private bool _lastValid;
+    private int _shutdown;
 
-    private string _selectedGroup = "Subscriptions";
+    private NodeTab? _selectedTab;
     private VlessProfile? _selected;
     private int _selectedPageIndex;
 
@@ -73,7 +100,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public ObservableCollection<VlessProfile> Profiles { get; } = new();
-    public ObservableCollection<string> Groups { get; } = new() { "Subscriptions", "Local" };
+    public ObservableCollection<NodeTab> Tabs { get; } = new();
+
+    public bool HasAnyConfigs => _subs.Subscriptions.Any(s => s.Profiles.Count > 0);
+    public bool HasTabs => Tabs.Count > 0;
 
     public MainViewModel()
     {
@@ -92,6 +122,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
         UpdateCommand = new RelayCommand(async _ => await UpdateAsync());
         PingCommand = new RelayCommand(_ => Ping());
         SaveSettingsCommand = new RelayCommand(_ => SaveSettings());
+        DeleteNodeCommand = new RelayCommand(o => OnDeleteNode(o as VlessProfile));
+        ConnectNodeCommand = new RelayCommand(o =>
+        {
+            if (o is VlessProfile p) Selected = p;
+            ConnectCommand.Execute(null);
+        });
         SelectPageCommand = new RelayCommand(o =>
         {
             if (int.TryParse(o?.ToString(), out var i)) SelectedPageIndex = i;
@@ -101,10 +137,18 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     // ----- profile groups -----
 
-    public string SelectedGroup
+    public NodeTab? SelectedTab
     {
-        get => _selectedGroup;
-        set { _selectedGroup = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedGroup))); LoadProfiles(); }
+        get => _selectedTab;
+        set
+        {
+            if (ReferenceEquals(_selectedTab, value)) return;
+            if (_selectedTab != null) _selectedTab.IsSelected = false;
+            _selectedTab = value;
+            if (_selectedTab != null) _selectedTab.IsSelected = true;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedTab)));
+            LoadProfilesForSelectedTab();
+        }
     }
 
     public VlessProfile? Selected
@@ -249,6 +293,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand UpdateCommand { get; }
     public ICommand PingCommand { get; }
     public ICommand SaveSettingsCommand { get; }
+    public ICommand DeleteNodeCommand { get; }
+    public ICommand ConnectNodeCommand { get; }
     public ICommand SelectPageCommand { get; }
     public ICommand ShowNodesCommand { get; }
 
@@ -256,31 +302,108 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void LoadProfiles()
     {
-        Profiles.Clear();
-        var list = _selectedGroup == "Local"
-            ? _subs.Subscriptions.Where(s => s.IsLocal).SelectMany(s => s.Profiles)
-            : _subs.Subscriptions.Where(s => !s.IsLocal).SelectMany(s => s.Profiles);
-        foreach (var p in list) Profiles.Add(p);
+        RebuildTabs();
+
+        if (_selectedTab == null || !Tabs.Contains(_selectedTab))
+            _selectedTab = PickDefaultTab();
+
+        foreach (var t in Tabs)
+            t.IsSelected = ReferenceEquals(t, _selectedTab);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedTab)));
+
+        LoadProfilesForSelectedTab();
         NodeCountText = _subs.Subscriptions.SelectMany(s => s.Profiles).Count() + " nodes";
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasAnyConfigs)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasTabs)));
+
+        if (!HasAnyConfigs)
+            Status = "No nodes yet ΓÇö add a vless:// or ss:// link, or add a subscription URL";
+        else if (Status == "No nodes yet ΓÇö add a vless:// or ss:// link, or add a subscription URL")
+            Status = "";
+    }
+
+    private void RebuildTabs()
+    {
+        var hasManual = _subs.Subscriptions.Any(s => s.IsLocal && s.Profiles.Count > 0);
+        var remoteSubs = _subs.Subscriptions.Where(s => !s.IsLocal).ToList();
+
+        var next = new List<NodeTab>();
+        if (hasManual || remoteSubs.Count > 0)
+        {
+            if (hasManual)
+                next.Add(new NodeTab("Manual", null));
+            foreach (var sub in remoteSubs)
+                next.Add(new NodeTab(string.IsNullOrWhiteSpace(sub.Name) ? "Subscription" : sub.Name, sub));
+        }
+
+        var same = Tabs.Count == next.Count;
+        if (same)
+        {
+            for (int i = 0; i < Tabs.Count; i++)
+            {
+                if (!SameTab(Tabs[i], next[i])) { same = false; break; }
+            }
+        }
+        if (same) return;
+
+        var previous = _selectedTab;
+        Tabs.Clear();
+        foreach (var t in next) Tabs.Add(t);
+
+        if (previous != null)
+            _selectedTab = Tabs.FirstOrDefault(t => SameTab(t, previous));
+    }
+
+    private static bool SameTab(NodeTab a, NodeTab b)
+    {
+        if (a.IsManual && b.IsManual) return true;
+        return ReferenceEquals(a.Subscription, b.Subscription);
+    }
+
+    private NodeTab? PickDefaultTab()
+    {
+        if (Tabs.Count == 0) return null;
+        var manual = Tabs.FirstOrDefault(t => t.IsManual);
+        if (manual != null && GetProfilesForTab(manual).Count > 0) return manual;
+        var withProfiles = Tabs.FirstOrDefault(t => GetProfilesForTab(t).Count > 0);
+        return withProfiles ?? Tabs[0];
+    }
+
+    private void LoadProfilesForSelectedTab()
+    {
+        var loaded = _selectedTab == null ? new List<VlessProfile>() : GetProfilesForTab(_selectedTab);
+        Profiles.Clear();
+        foreach (var p in loaded) Profiles.Add(p);
+
         if (_selected != null && !Profiles.Contains(_selected))
             Selected = Profiles.FirstOrDefault();
         else if (_selected == null)
             Selected = Profiles.FirstOrDefault();
     }
 
+    private List<VlessProfile> GetProfilesForTab(NodeTab tab)
+    {
+        if (tab.IsManual)
+            return _subs.Subscriptions.Where(s => s.IsLocal).SelectMany(s => s.Profiles).ToList();
+        return tab.Subscription?.Profiles.ToList() ?? new List<VlessProfile>();
+    }
+
     private async Task ToggleConnectAsync()
     {
+        VpnCore.AppPaths.Log($"Orb clicked: state={_core.State} selected={_selected?.Name ?? "(none)"}");
         if (_core.State is CoreState.Connected or CoreState.Connecting)
         {
             Status = "Disconnecting...";
             await _core.StopAsync();
             Status = "";
+            VpnCore.AppPaths.Log("Disconnect done");
             return;
         }
         if (_selected == null)
         {
             Status = "Select a node first";
             SelectedPageIndex = 1;
+            VpnCore.AppPaths.Log("Orb clicked with no selection");
             return;
         }
         Status = "Connecting...";
@@ -320,6 +443,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 StatusDisplay = "Error";
                 OrbIcon = GlyphPower;
                 Status = _core.LastError ?? "Unknown error";
+                VpnCore.AppPaths.Log("Core error: " + (_core.LastError ?? "unknown"));
                 StopMonitors();
                 break;
         }
@@ -345,6 +469,21 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _durationTimer.Stop();
     }
 
+    public void Shutdown()
+    {
+        if (Interlocked.Exchange(ref _shutdown, 1) != 0) return;
+        try
+        {
+            StopMonitors();
+            _subs.Dispose();
+            try { _core.Dispose(); } catch { }
+        }
+        catch
+        {
+            // Best-effort shutdown; never throw during app exit.
+        }
+    }
+
     /// <summary>Polls the sing-box clash API once per second while connected:
     /// live speeds, session totals and node latency.</summary>
     private async Task MonitorLoopAsync(CancellationToken ct)
@@ -359,7 +498,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 var up = doc.RootElement.TryGetProperty("uploadTotal", out var u) && u.TryGetUInt64(out var uv) ? uv : 0UL;
                 Application.Current?.Dispatcher?.Invoke(() => ApplyTraffic(down, up));
             }
-            catch (Exception) { /* controller not ready yet — retry next tick */ }
+            catch (Exception) { /* controller not ready yet ΓÇö retry next tick */ }
 
             // latency probe of the selected node
             var sel = _selected;
@@ -400,25 +539,35 @@ public sealed class MainViewModel : INotifyPropertyChanged
         try
         {
             VpnCore.AppPaths.Log("OnAdd clicked");
-            var dlg = new AddDialogWindow();
-            dlg.Owner = System.Windows.Application.Current.MainWindow;
+            var dlg = new AddDialogWindow();            dlg.Owner = System.Windows.Application.Current.MainWindow;
             var result = dlg.ShowDialog();
             VpnCore.AppPaths.Log("Add dialog result: " + result);
             if (result == true)
             {
                 var text = dlg.Input?.Trim() ?? "";
                 if (string.IsNullOrEmpty(text)) return;
-                if (text.StartsWith("vless://", StringComparison.OrdinalIgnoreCase))
+                Subscription? addedSub = null;
+                bool addedLocal = false;
+                if (text.StartsWith("vless://", StringComparison.OrdinalIgnoreCase) ||
+                    text.StartsWith("ss://", StringComparison.OrdinalIgnoreCase))
                 {
                     _subs.AddLocalLink(text);
-                    SelectedGroup = "Local";
+                    addedLocal = true;
                 }
                 else if (text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 {
-                    _subs.AddSubscription("Sub " + (_subs.Subscriptions.Count + 1), text);
+                    addedSub = _subs.AddSubscription("Sub " + (_subs.Subscriptions.Count + 1), text);
                 }
-                else return;
+                else
+                {
+                    Status = "Unsupported link ΓÇö expected vless://, ss:// or http(s)://";
+                    return;
+                }
                 LoadProfiles();
+                if (addedLocal)
+                    SelectedTab = Tabs.FirstOrDefault(t => t.IsManual) ?? SelectedTab;
+                else if (addedSub != null)
+                    SelectedTab = Tabs.FirstOrDefault(t => ReferenceEquals(t.Subscription, addedSub)) ?? SelectedTab;
                 Status = "";
             }
         }
@@ -427,6 +576,24 @@ public sealed class MainViewModel : INotifyPropertyChanged
             VpnCore.AppPaths.Log("OnAdd error: " + ex);
             Status = "Error: " + ex.Message;
         }
+    }
+
+    private void OnDeleteNode(VlessProfile? profile)
+    {
+        if (profile == null) return;
+        if (_core.State is CoreState.Connected or CoreState.Connecting)
+        {
+            Status = "Disconnect before deleting a node";
+            return;
+        }
+        if (!_subs.RemoveProfile(profile)) return;
+        var name = profile.Name;
+        Application.Current?.Dispatcher?.InvokeAsync(() =>
+        {
+            if (Selected == profile) Selected = null;
+            LoadProfiles();
+            Status = $"Removed {name}";
+        });
     }
 
     private async Task UpdateAsync()
