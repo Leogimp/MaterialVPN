@@ -3,6 +3,7 @@
 <img src="https://img.shields.io/badge/Material_VPN-D0BCFF?style=for-the-badge&labelColor=D0BCFF&logo=dotnet&logoColor=381E72" alt="Material VPN"/>
 
 ### A VLESS / Shadowsocks client for Windows, built in **Material Design 3**
+(Beta)
 
 *Dark purple · expressive morphing orb · lives in your tray*
 
