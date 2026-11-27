@@ -1,0 +1,21 @@
+# Build artifacts
+**/bin/
+**/obj/
+publish/
+
+# Logs
+*.log
+
+# Third-party binaries
+assets/*.exe
+assets/*.dll
+assets/*.pdb
+
+# User-specific / local data
+*.user
+*.suo
+.vs/
+
+# OS
+Thumbs.db
+Desktop.ini

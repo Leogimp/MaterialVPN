@@ -1,0 +1,458 @@
+<Window x:Class="VpnApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:VpnApp"
+        Title="Virtual Shield" Width="420" Height="800" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BrushBackground}" Foreground="{StaticResource BrushOnSurface}"
+        FontFamily="{StaticResource FontFamilyApp}" FontSize="{StaticResource FontSizeApp}">
+    <Window.Resources>
+        <local:StringNotEmptyToVisibility x:Key="StringNotEmptyToVisibility"/>
+        <local:EnumEqualToBool x:Key="StackToBool"/>
+        <local:CountZeroToVisibility x:Key="CountZeroToVisibility"/>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="86"/>
+        </Grid.RowDefinitions>
+
+        <!--  =======================  CONTENT PAGES  =======================  -->
+        <Grid Grid.Row="0">
+
+            <!--  ============  PAGE 0: SHIELD  ============  -->
+            <Grid>
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding SelectedPageIndex}" Value="1">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding SelectedPageIndex}" Value="2">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding SelectedPageIndex}" Value="3">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Header -->
+                <StackPanel Grid.Row="0" Margin="28,26,28,0">
+                    <TextBlock Text="{Binding HeaderLabel}" Foreground="#CCD0BCFF" FontSize="12" FontWeight="Medium"/>
+                    <TextBlock Text="{Binding StatusDisplay}" Margin="0,6,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource DisplayLargeStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource BrushPrimary}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HasError}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource BrushError}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+
+                <!-- Orb area -->
+                <Grid Grid.Row="1">
+                    <!-- decorative squiggle -->
+                    <Path Data="M10,50 C10,50 20,20 40,20 C60,20 70,50 70,50 C70,50 80,80 100,80"
+                          Stroke="{StaticResource BrushPrimary}" StrokeThickness="4"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          Opacity="0.1" IsHitTestVisible="False"
+                          HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,26,24,0"/>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Grid HorizontalAlignment="Center" Width="280" Height="280">
+                            <Ellipse Style="{StaticResource OrbGlowStyle}"/>
+                            <Button Style="{StaticResource OrbButtonStyle}" Command="{Binding ConnectCommand}"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    ToolTip="{Binding StatusDisplay}">
+                                <TextBlock Text="{Binding OrbIcon}" Style="{StaticResource GlyphStyle}" FontSize="56"/>
+                            </Button>
+                        </Grid>
+
+                        <!-- encryption pill -->
+                        <Border Background="#334A4458" CornerRadius="17" Padding="18,9"
+                                HorizontalAlignment="Center" Margin="0,4,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE72E;" Style="{StaticResource GlyphStyle}" FontSize="14"
+                                           Foreground="{StaticResource BrushPrimary}" Margin="0,0,8,0"/>
+                                <TextBlock Text="AES-256 Encryption Active" FontSize="12.5" FontWeight="Medium"
+                                           Foreground="{StaticResource BrushOnSurface}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- progress / error detail -->
+                        <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{StaticResource BrushOutline}"
+                                   Margin="0,10,0,0" MaxWidth="360" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                   TextAlignment="Center" HorizontalAlignment="Center" MaxHeight="30"
+                                   Visibility="{Binding Status, Converter={StaticResource StringNotEmptyToVisibility}}"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Node + speed cards -->
+                <StackPanel Grid.Row="2" Margin="20,0,20,14">
+                    <Button Style="{StaticResource CardButtonStyle}" Command="{Binding ShowNodesCommand}" Padding="16,14">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="52"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Width="52" Height="52" CornerRadius="14"
+                                    Background="{StaticResource BrushPrimary}">
+                                <TextBlock Text="&#xE774;" Style="{StaticResource GlyphStyle}" FontSize="24"
+                                           Foreground="{StaticResource BrushOnPrimary}"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="Current Node" Style="{StaticResource LabelMediumStyle}"/>
+                                <TextBlock Text="{Binding CurrentNodeName}" FontSize="16.5" FontWeight="Medium"
+                                           Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                    <TextBlock Text="Latency: " FontSize="12" Foreground="{StaticResource BrushOutline}"/>
+                                    <TextBlock Text="{Binding LatencyText}" FontSize="12" Foreground="{StaticResource BrushOutline}"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="&#xE76C;" Style="{StaticResource GlyphStyle}" FontSize="14"
+                                       Foreground="{StaticResource BrushOutline}"/>
+                        </Grid>
+                    </Button>
+
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource CardStyle}" Padding="18,14">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE896;" Style="{StaticResource GlyphStyle}" FontSize="13"
+                                               Foreground="{StaticResource BrushPrimary}" Margin="0,0,7,0"/>
+                                    <TextBlock Text="Download" Style="{StaticResource LabelMediumStyle}"
+                                               Foreground="{StaticResource BrushOutline}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <TextBlock Text="{Binding DownText}" FontSize="23" FontWeight="Medium"/>
+                                    <TextBlock Text="Mbps" FontSize="11" Foreground="{StaticResource BrushOutline}"
+                                               VerticalAlignment="Bottom" Margin="5,0,0,3"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="18,14">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE898;" Style="{StaticResource GlyphStyle}" FontSize="13"
+                                               Foreground="{StaticResource BrushPrimary}" Margin="0,0,7,0"/>
+                                    <TextBlock Text="Upload" Style="{StaticResource LabelMediumStyle}"
+                                               Foreground="{StaticResource BrushOutline}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <TextBlock Text="{Binding UpText}" FontSize="23" FontWeight="Medium"/>
+                                    <TextBlock Text="Mbps" FontSize="11" Foreground="{StaticResource BrushOutline}"
+                                               VerticalAlignment="Bottom" Margin="5,0,0,3"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </Grid>
+
+            <!--  ============  PAGE 1: NODES  ============  -->
+            <Grid>
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding SelectedPageIndex}" Value="1">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Text="Nodes" Style="{StaticResource DisplayLargeStyle}" FontSize="40" Margin="24,26,24,14"/>
+
+                <!-- group switch -->
+                <Border Grid.Row="1" Style="{StaticResource CardStyle}" CornerRadius="23" Margin="20,0,20,14" Padding="5">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <RadioButton Content="Subscriptions" GroupName="grp" IsChecked="True" Style="{StaticResource SegmentedItemStyle}"
+                                     Checked="Group_Checked" Tag="Subscriptions"/>
+                        <RadioButton Grid.Column="1" Content="Local" GroupName="grp" Style="{StaticResource SegmentedItemStyle}"
+                                     Checked="Group_Checked" Tag="Local"/>
+                    </Grid>
+                </Border>
+
+                <!-- node list -->
+                <Grid Grid.Row="2" Margin="16,0,16,10">
+                    <ListBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding Selected}"
+                             BorderThickness="0" Background="Transparent">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="6,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="48"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="48" Height="48" CornerRadius="13"
+                                            Background="{StaticResource BrushPrimaryContainer}">
+                                        <TextBlock Text="&#xE774;" Style="{StaticResource GlyphStyle}" FontSize="22"
+                                                   Foreground="{StaticResource BrushOnPrimaryContainer}"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="13,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Medium"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Description}" FontSize="12"
+                                                   Foreground="{StaticResource BrushOutline}" Margin="0,2,0,0"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Host}" FontSize="11.5"
+                                                   Foreground="#66938F99" Margin="0,2,0,0"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="&#xE76C;" Style="{StaticResource GlyphStyle}" FontSize="13"
+                                               Foreground="{StaticResource BrushOutline}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                                Visibility="{Binding Profiles.Count, Converter={StaticResource CountZeroToVisibility}}">
+                        <TextBlock Text="&#xE81E;" Style="{StaticResource GlyphStyle}" FontSize="40"
+                                   Foreground="#55938F99"/>
+                        <TextBlock Text="No nodes yet" FontSize="16" FontWeight="Medium" Margin="0,10,0,0"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="Use “Add node” to paste a vless:// link or a subscription URL" FontSize="12.5"
+                                   Foreground="{StaticResource BrushOutline}" Margin="0,4,0,0"
+                                   HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="300" TextAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- action bar -->
+                <Grid Grid.Row="3" Margin="20,0,20,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Button Style="{StaticResource FilledButtonStyle}" Command="{Binding AddCommand}" Padding="0,11">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" Style="{StaticResource GlyphStyle}" FontSize="14" Margin="0,0,8,0"/>
+                            <TextBlock Text="Add node" FontWeight="Medium"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Grid.Column="2" Command="{Binding UpdateCommand}" Padding="0,11">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE895;" Style="{StaticResource GlyphStyle}" FontSize="14" Margin="0,0,8,0"/>
+                            <TextBlock Text="Update" FontWeight="Medium"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Grid.Column="4" Command="{Binding PingCommand}" Padding="0,11">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xEC4A;" Style="{StaticResource GlyphStyle}" FontSize="14" Margin="0,0,8,0"/>
+                            <TextBlock Text="Ping" FontWeight="Medium"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Grid>
+
+            <!--  ============  PAGE 2: STATS  ============  -->
+            <Grid>
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding SelectedPageIndex}" Value="2">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <StackPanel Margin="20,0,20,16">
+                    <TextBlock Text="Statistics" Style="{StaticResource DisplayLargeStyle}" FontSize="40" Margin="4,26,0,14"/>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="22,20">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE823;" Style="{StaticResource GlyphStyle}" FontSize="14"
+                                           Foreground="{StaticResource BrushPrimary}" Margin="0,0,8,0"/>
+                                <TextBlock Text="Session Time" Style="{StaticResource LabelMediumStyle}"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding SessionText}" FontSize="40" FontWeight="Medium" Margin="0,6,0,0"/>
+                            <TextBlock Text="{Binding StatusDisplay}" FontSize="13" Margin="0,4,0,0"
+                                       Foreground="{StaticResource BrushOnSurfaceVariant}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource CardStyle}" Padding="18,16">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE896;" Style="{StaticResource GlyphStyle}" FontSize="13"
+                                               Foreground="{StaticResource BrushPrimary}" Margin="0,0,7,0"/>
+                                    <TextBlock Text="Downloaded" Style="{StaticResource LabelMediumStyle}"
+                                               Foreground="{StaticResource BrushOutline}"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding TotalDownText}" FontSize="23" FontWeight="Medium" Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="18,16">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE898;" Style="{StaticResource GlyphStyle}" FontSize="13"
+                                               Foreground="{StaticResource BrushPrimary}" Margin="0,0,7,0"/>
+                                    <TextBlock Text="Uploaded" Style="{StaticResource LabelMediumStyle}"
+                                               Foreground="{StaticResource BrushOutline}"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding TotalUpText}" FontSize="23" FontWeight="Medium" Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="18,16" Margin="0,12,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Current Node" Style="{StaticResource LabelMediumStyle}"
+                                           Foreground="{StaticResource BrushOutline}"/>
+                                <TextBlock Text="{Binding CurrentNodeName}" FontSize="16.5" FontWeight="Medium" Margin="0,4,0,0"
+                                           TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <Border Grid.Column="1" Background="#334A4458" CornerRadius="17" Padding="12,6" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding LatencyText}" FontSize="12.5" FontWeight="Medium"
+                                           Foreground="{StaticResource BrushPrimary}"/>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="18,16" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Library" Style="{StaticResource LabelMediumStyle}"
+                                       Foreground="{StaticResource BrushOutline}"/>
+                            <TextBlock Text="{Binding NodeCountText}" FontSize="16.5" FontWeight="Medium" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!--  ============  PAGE 3: SETTINGS  ============  -->
+            <Grid>
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding SelectedPageIndex}" Value="3">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <StackPanel Margin="20,0,20,16">
+                    <TextBlock Text="Settings" Style="{StaticResource DisplayLargeStyle}" FontSize="40" Margin="4,26,0,14"/>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="20,18">
+                        <StackPanel>
+                            <TextBlock Text="Interface" Style="{StaticResource LabelMediumStyle}"
+                                       Foreground="{StaticResource BrushPrimary}"/>
+                            <TextBlock Text="MTU" FontSize="13.5" FontWeight="Medium" Margin="0,14,0,5"/>
+                            <TextBox Text="{Binding MtuText, UpdateSourceTrigger=PropertyChanged}" MaxLength="5"/>
+                            <TextBlock Text="TUN stack" FontSize="13.5" FontWeight="Medium" Margin="0,14,0,5"/>
+                            <Border Background="{StaticResource BrushSurfaceContainerHigh}" CornerRadius="23" Padding="4">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <RadioButton Content="system" GroupName="stack" Style="{StaticResource SegmentedItemStyle}"
+                                                 Checked="Stack_Checked" IsChecked="{Binding SelectedStack, Converter={StaticResource StackToBool}, ConverterParameter=system}"/>
+                                    <RadioButton Grid.Column="1" Content="gvisor" GroupName="stack" Style="{StaticResource SegmentedItemStyle}"
+                                                 Tag="gvisor" Checked="Stack_Checked"/>
+                                    <RadioButton Grid.Column="2" Content="mixed" GroupName="stack" Style="{StaticResource SegmentedItemStyle}"
+                                                 Tag="mixed" Checked="Stack_Checked"/>
+                                </Grid>
+                            </Border>
+                            <Button Style="{StaticResource FilledButtonStyle}" Command="{Binding SaveSettingsCommand}"
+                                    Margin="0,18,0,0" Padding="0,11">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE74E;" Style="{StaticResource GlyphStyle}" FontSize="14" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Save settings" FontWeight="Medium"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="20,18" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="About" Style="{StaticResource LabelMediumStyle}"
+                                       Foreground="{StaticResource BrushPrimary}"/>
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="App" FontSize="13" Foreground="{StaticResource BrushOnSurfaceVariant}"/>
+                                <TextBlock Grid.Column="1" Text="Virtual Shield 1.0" FontSize="13" Margin="16,0,0,0"
+                                           HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Row="1" Text="Data folder" FontSize="13" Margin="0,8,0,0"
+                                           Foreground="{StaticResource BrushOnSurfaceVariant}"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DataDirectoryPath}" FontSize="12" Margin="16,8,0,0"
+                                           Foreground="{StaticResource BrushOnSurfaceVariant}" HorizontalAlignment="Right"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding DataDirectoryPath}"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!--  =======================  BOTTOM NAVIGATION  =======================  -->
+        <Border Grid.Row="1" Background="{StaticResource BrushSurface}" BorderBrush="#4049454F" BorderThickness="0,1,0,0">
+            <UniformGrid Columns="4" Margin="8,10,8,0">
+                <RadioButton GroupName="nav" IsChecked="True" Style="{StaticResource NavButtonStyle}"
+                             Content="Shield" Tag="&#xEA18;" CommandParameter="0" Checked="Nav_Checked"/>
+                <RadioButton GroupName="nav" Style="{StaticResource NavButtonStyle}"
+                             Content="Nodes" Tag="&#xE81E;" CommandParameter="1" Checked="Nav_Checked"/>
+                <RadioButton GroupName="nav" Style="{StaticResource NavButtonStyle}"
+                             Content="Stats" Tag="&#xE9D2;" CommandParameter="2" Checked="Nav_Checked"/>
+                <RadioButton GroupName="nav" Style="{StaticResource NavButtonStyle}"
+                             Content="Settings" Tag="&#xE713;" CommandParameter="3" Checked="Nav_Checked"/>
+            </UniformGrid>
+        </Border>
+    </Grid>
+</Window>

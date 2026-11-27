@@ -1,0 +1,25 @@
+<Window x:Class="VpnApp.AddDialogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Add node" Width="380" Height="250" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BrushBackground}" Foreground="{StaticResource BrushOnSurface}"
+        FontFamily="{StaticResource FontFamilyApp}" FontSize="{StaticResource FontSizeApp}">
+    <StackPanel Margin="24">
+        <TextBlock Text="Add node" FontSize="28" FontWeight="Medium"/>
+        <TextBlock Text="Paste a vless:// link or a subscription URL" FontSize="12.5" Margin="0,8,0,0"
+                   Foreground="{StaticResource BrushOutline}"/>
+        <TextBox x:Name="InputBox" Height="64" Margin="0,16,0,0" TextWrapping="Wrap" AcceptsReturn="False"
+                 VerticalContentAlignment="Top" Padding="12,8"/>
+        <Grid Margin="0,20,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Button Content="Cancel" IsCancel="True" Padding="0,10" Background="#334A4458" Foreground="#FFE8DEF8"/>
+            <Button Grid.Column="2" Content="Add" IsDefault="True" Click="Ok_Click"
+                    Style="{StaticResource FilledButtonStyle}" Padding="0,10"/>
+        </Grid>
+    </StackPanel>
+</Window>
