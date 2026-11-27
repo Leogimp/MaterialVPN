@@ -6,8 +6,6 @@
 
 *Dark purple · expressive morphing orb · lives in your tray*
 
-<img src="https://skillicons.dev/icons?i=cs,dotnet,git,github,visualstudio,powershell&perline=6" alt="Tech stack"/>
-
 <img src="https://img.shields.io/badge/.NET_8-4F378B?style=for-the-badge&logo=dotnet&logoColor=EADDFF" alt=".NET 8"/>
 <img src="https://img.shields.io/badge/WPF-D0BCFF?style=for-the-badge&logoColor=381E72" alt="WPF"/>
 <img src="https://img.shields.io/badge/sing_box-2B2930?style=for-the-badge&logoColor=CAC4D0" alt="sing-box"/>
