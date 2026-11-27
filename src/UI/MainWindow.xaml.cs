@@ -124,6 +124,8 @@ public partial class MainWindow : Window
     // ----- orb shape morph (M3 expressive) -----
 
     private int _orbShapeIndex;
+    private int _orbPrevShapeIndex;
+    private double _lastSpinDir = 1;
     private int _orbMorphSeq;
 
     private void Orb_Loaded(object sender, RoutedEventArgs e)
@@ -136,8 +138,8 @@ public partial class MainWindow : Window
             shape.Data = OrbShapes.All[0];
             ApplyOrbWeight(orb, 0);
         }
-        // first random pair of edge curls (after layout knows the page size)
-        Dispatcher.BeginInvoke(RefreshCurls, System.Windows.Threading.DispatcherPriority.Loaded);
+        // the edge curls stay hidden until the VPN is actually connected:
+        // they draw out on connect and retract on disconnect
     }
 
     /// <summary>
@@ -164,8 +166,29 @@ public partial class MainWindow : Window
     {
         if (sender is System.Windows.Controls.Button orb)
         {
-            MorphOrb(orb, OrbShapes.NextIndex(_orbShapeIndex));
-            RefreshCurls();
+            // Turning the VPN off replays the previous morph backwards: the orb
+            // spins the opposite way and returns to the shape it came from,
+            // instead of rolling a fresh random shape. The pre-click connection
+            // state tells us which direction this press goes.
+            bool turningOff = ViewModel.IsConnected || ViewModel.IsBusy;
+            int next;
+            double dir;
+            if (turningOff)
+            {
+                next = _orbPrevShapeIndex != _orbShapeIndex
+                    ? _orbPrevShapeIndex
+                    : OrbShapes.NextIndex(_orbShapeIndex);
+                dir = -_lastSpinDir;
+            }
+            else
+            {
+                _orbPrevShapeIndex = _orbShapeIndex;
+                next = OrbShapes.NextIndex(_orbShapeIndex);
+                dir = Random.Shared.Next(2) == 0 ? 1 : -1;
+            }
+            _lastSpinDir = dir;
+            MorphOrb(orb, next, dir);
+            if (turningOff) RetractCurls(); else RefreshCurls();
         }
     }
 
@@ -274,6 +297,45 @@ public partial class MainWindow : Window
     private static double PtDist(System.Windows.Point a, System.Windows.Point b) =>
         Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
 
+    /// <summary>
+    /// Replays both curls backwards: the stroke retracts from its far end and
+    /// slides back into the edge it came from, with the same sine speed curve
+    /// and duration as the orb's reverse spin, then the geometry is cleared.
+    /// </summary>
+    private void RetractCurls()
+    {
+        RetractCurl(CurlLeft);
+        RetractCurl(CurlRight);
+    }
+
+    private void RetractCurl(System.Windows.Shapes.Path path)
+    {
+        if (path.Data == null) return;
+        if (path.StrokeDashArray is not System.Windows.Media.DoubleCollection arr || arr.Count == 0)
+        {
+            path.Data = null;
+            return;
+        }
+        double dash = arr[0];
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            path.Data = null; // reduced motion: no reverse animation
+            return;
+        }
+
+        path.BeginAnimation(System.Windows.Shapes.Path.StrokeDashOffsetProperty, null);
+        var retract = new System.Windows.Media.Animation.DoubleAnimation(
+            0, dash, System.TimeSpan.FromSeconds(0.7))
+        {
+            EasingFunction = new System.Windows.Media.Animation.SineEase
+            {
+                EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut
+            },
+        };
+        retract.Completed += (_, _) => path.Data = null;
+        path.BeginAnimation(System.Windows.Shapes.Path.StrokeDashOffsetProperty, retract);
+    }
+
     private static System.Windows.Media.Geometry RandomCurl(double width, double height, bool fromLeft)
     {
         var rnd = Random.Shared;
@@ -334,7 +396,7 @@ public partial class MainWindow : Window
     /// setting by swapping instantly. Re-clicks restart the morph from the current
     /// rotation instead of snapping back to 0°.
     /// </summary>
-    private void MorphOrb(System.Windows.Controls.Button orb, int next)
+    private void MorphOrb(System.Windows.Controls.Button orb, int next, double dir)
     {
         var shape = orb.Template?.FindName("OrbShape", orb) as System.Windows.Shapes.Path;
         var rotate = orb.Template?.FindName("OrbRotate", orb) as System.Windows.Media.RotateTransform;
@@ -358,9 +420,9 @@ public partial class MainWindow : Window
         scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, null);
         scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, null);
 
-        // alternate spin direction so repeated presses keep feeling alive
+        // spin direction is chosen by the caller: random when connecting,
+        // the exact opposite of the last spin when disconnecting (replay)
         double from = rotate.Angle; // current (possibly mid-animation) angle
-        double dir = Random.Shared.Next(2) == 0 ? 1 : -1;
 
         // Sine ease-in-out: starts from rest, peak speed exactly at the center,
         // glides to rest — the spin reads as one smooth accelerate/decelerate arc
