@@ -479,7 +479,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             case CoreState.Connected:
                 HeaderLabel = "Connection Established";
                 StatusDisplay = "Protected";
-                OrbIcon = GlyphShield;
+                OrbIcon = GlyphPower;
                 Status = "";
                 StartMonitors();
                 break;

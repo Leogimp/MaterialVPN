@@ -288,25 +288,59 @@
         </Setter>
     </Style>
 
-    <!--  Connect orb button  -->
+    <!--  Connect orb button: M3 expressive shape container. The silhouette is a
+          Path filled with the background token (→ primary when connected); each
+          press spins + pulses it into a new random M3 shape (OrbShapes, driven
+          from code-behind because the geometry swap is not animatable in XAML).  -->
     <Style x:Key="OrbButtonStyle" TargetType="Button">
         <Setter Property="Width" Value="164"/>
         <Setter Property="Height" Value="164"/>
         <Setter Property="Background" Value="{StaticResource BrushSurfaceContainer}"/>
         <Setter Property="Foreground" Value="{StaticResource BrushPrimary}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource BrushOutline}"/>
         <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PrimaryFocusVisualStyle}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="82"
-                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    <!--  transparent host keeps the whole 164×164 area hittable and
+                          well above the 48dp touch-target minimum  -->
+                    <Grid Background="Transparent">
+                        <Path x:Name="OrbShape" Stretch="Uniform"
+                              Data="M 0,50 A 50,50 0 1 1 100,50 A 50,50 0 1 1 0,50 Z"
+                              Fill="{TemplateBinding Background}"
+                              RenderTransformOrigin="0.5,0.5">
+                            <Path.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform x:Name="OrbScale"/>
+                                    <!--  per-shape weight: cutout shapes render slightly
+                                          larger so they feel as heavy as the plain ones  -->
+                                    <ScaleTransform x:Name="OrbBase"/>
+                                    <RotateTransform x:Name="OrbRotate"/>
+                                </TransformGroup>
+                            </Path.RenderTransform>
+                        </Path>
+                        <!--  the glyph mirrors the shape's scale (pulse + weight) so the
+                              icon-to-shape proportion is constant, but never rotates  -->
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          RenderTransformOrigin="0.5,0.5">
+                            <ContentPresenter.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform x:Name="IconScale"/>
+                                    <ScaleTransform x:Name="IconBase"/>
+                                </TransformGroup>
+                            </ContentPresenter.RenderTransform>
+                        </ContentPresenter>
+                    </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource BrushSurfaceContainerHigh}"/>
-                        </Trigger>
+                        <!--  hover only while disconnected: when connected the
+                              primary fill is the connected state, not a hover state  -->
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource TemplatedParent}}" Value="True"/>
+                                <Condition Binding="{Binding DataContext.IsConnected, RelativeSource={RelativeSource TemplatedParent}}" Value="False"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="OrbShape" Property="Fill" Value="{StaticResource BrushSurfaceContainerHigh}"/>
+                        </MultiDataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -315,58 +349,6 @@
             <DataTrigger Binding="{Binding IsConnected}" Value="True">
                 <Setter Property="Background" Value="{StaticResource BrushPrimary}"/>
                 <Setter Property="Foreground" Value="{StaticResource BrushOnPrimary}"/>
-                <Setter Property="BorderBrush" Value="{StaticResource BrushPrimary}"/>
-                <Setter Property="Effect">
-                    <Setter.Value>
-                        <DropShadowEffect Color="{StaticResource ColorPrimary}" BlurRadius="42"
-                                          ShadowDepth="0" Opacity="0.35"/>
-                    </Setter.Value>
-                </Setter>
-            </DataTrigger>
-        </Style.Triggers>
-    </Style>
-
-    <!--  Orb glow halo  -->
-    <Style x:Key="OrbGlowStyle" TargetType="Ellipse">
-        <Setter Property="Width" Value="280"/>
-        <Setter Property="Height" Value="280"/>
-        <Setter Property="IsHitTestVisible" Value="False"/>
-        <Setter Property="Opacity" Value="0"/>
-        <Setter Property="Fill">
-            <Setter.Value>
-                <RadialGradientBrush>
-                    <GradientStop Color="#26D0BCFF" Offset="0"/>
-                    <GradientStop Color="#00D0BCFF" Offset="0.7"/>
-                </RadialGradientBrush>
-            </Setter.Value>
-        </Setter>
-        <Setter Property="RenderTransform">
-            <Setter.Value>
-                <ScaleTransform ScaleX="0.8" ScaleY="0.8"/>
-            </Setter.Value>
-        </Setter>
-        <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding IsConnected}" Value="True">
-                <Setter Property="Opacity" Value="1"/>
-                <DataTrigger.EnterActions>
-                    <BeginStoryboard>
-                        <Storyboard>
-                            <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.6"/>
-                            <DoubleAnimation Storyboard.TargetProperty="(Ellipse.RenderTransform).(ScaleTransform.ScaleX)" To="1.08" Duration="0:0:0.6"/>
-                            <DoubleAnimation Storyboard.TargetProperty="(Ellipse.RenderTransform).(ScaleTransform.ScaleY)" To="1.08" Duration="0:0:0.6"/>
-                        </Storyboard>
-                    </BeginStoryboard>
-                </DataTrigger.EnterActions>
-                <DataTrigger.ExitActions>
-                    <BeginStoryboard>
-                        <Storyboard>
-                            <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.4"/>
-                            <DoubleAnimation Storyboard.TargetProperty="(Ellipse.RenderTransform).(ScaleTransform.ScaleX)" To="0.8" Duration="0:0:0.4"/>
-                            <DoubleAnimation Storyboard.TargetProperty="(Ellipse.RenderTransform).(ScaleTransform.ScaleY)" To="0.8" Duration="0:0:0.4"/>
-                        </Storyboard>
-                    </BeginStoryboard>
-                </DataTrigger.ExitActions>
             </DataTrigger>
         </Style.Triggers>
     </Style>
