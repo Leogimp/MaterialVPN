@@ -23,7 +23,7 @@
 
 | **Home** | **Configs** | **Stats** | **Settings** |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/home.png" width="260"/> | <img src="docs/screenshots/configs-redacted.png" width="260"/> | <img src="docs/screenshots/stats.png" width="260"/> | <img src="docs/screenshots/settings.png" width="260"/> |
+| <img src="docs/screenshots/home-connected.png" width="260"/> | <img src="docs/screenshots/configs-redacted.png" width="260"/> | <img src="docs/screenshots/stats.png" width="260"/> | <img src="docs/screenshots/settings.png" width="260"/> |
 
 </div>
 
