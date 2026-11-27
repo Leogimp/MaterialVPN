@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading;
@@ -537,7 +538,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             try
             {
-                var json = await Http.GetStringAsync($"http://{SingBoxConfigBuilder.ClashApiEndpoint}/connections", ct);
+                // The Clash API requires the per-run bearer secret the core generated;
+                // without it every poll returns 401 and the cards never update.
+                using var req = new HttpRequestMessage(HttpMethod.Get, $"http://{SingBoxConfigBuilder.ClashApiEndpoint}/connections");
+                if (!string.IsNullOrEmpty(_core.ClashApiSecret))
+                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _core.ClashApiSecret);
+                using var resp = await Http.SendAsync(req, ct);
+                resp.EnsureSuccessStatusCode();
+                var json = await resp.Content.ReadAsStringAsync(ct);
                 using var doc = JsonDocument.Parse(json);
                 var down = doc.RootElement.TryGetProperty("downloadTotal", out var d) && d.TryGetUInt64(out var dv) ? dv : 0UL;
                 var up = doc.RootElement.TryGetProperty("uploadTotal", out var u) && u.TryGetUInt64(out var uv) ? uv : 0UL;
