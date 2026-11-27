@@ -83,14 +83,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _headerLabel = "Virtual Shield";
     private string _statusDisplay = "Off";
     private string _orbIcon = GlyphPower;
-    private string _currentNodeName = "No node selected";
+    private string _currentNodeName = "No config selected";
     private string _latencyText = "--ms";
     private string _downText = "0.0";
     private string _upText = "0.0";
     private string _sessionText = "00:00:00";
     private string _totalDownText = "0 B";
     private string _totalUpText = "0 B";
-    private string _nodeCountText = "0 nodes";
+    private string _nodeCountText = "0 configs";
     private string _mtuText;
     private string _selectedStack;
     private bool _isConnected;
@@ -312,13 +312,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedTab)));
 
         LoadProfilesForSelectedTab();
-        NodeCountText = _subs.Subscriptions.SelectMany(s => s.Profiles).Count() + " nodes";
+        NodeCountText = _subs.Subscriptions.SelectMany(s => s.Profiles).Count() + " configs";
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasAnyConfigs)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasTabs)));
 
         if (!HasAnyConfigs)
-            Status = "No nodes yet ΓÇö add a vless:// or ss:// link, or add a subscription URL";
-        else if (Status == "No nodes yet ΓÇö add a vless:// or ss:// link, or add a subscription URL")
+            Status = "No configs yet ΓÇö add a vless:// or ss:// link, or add a subscription URL";
+        else if (Status == "No configs yet ΓÇö add a vless:// or ss:// link, or add a subscription URL")
             Status = "";
     }
 
@@ -401,7 +401,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         if (_selected == null)
         {
-            Status = "Select a node first";
+            Status = "Select a config first";
             SelectedPageIndex = 1;
             VpnCore.AppPaths.Log("Orb clicked with no selection");
             return;
@@ -485,7 +485,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
 
     /// <summary>Polls the sing-box clash API once per second while connected:
-    /// live speeds, session totals and node latency.</summary>
+    /// live speeds, session totals and config latency.</summary>
     private async Task MonitorLoopAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
@@ -500,7 +500,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             }
             catch (Exception) { /* controller not ready yet ΓÇö retry next tick */ }
 
-            // latency probe of the selected node
+            // latency probe of the selected config
             var sel = _selected;
             if (sel != null)
             {
@@ -583,7 +583,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (profile == null) return;
         if (_core.State is CoreState.Connected or CoreState.Connecting)
         {
-            Status = "Disconnect before deleting a node";
+            Status = "Disconnect before deleting a config";
             return;
         }
         if (!_subs.RemoveProfile(profile)) return;
@@ -606,7 +606,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void Ping()
     {
-        Status = "Pinging nodes...";
+        Status = "Pinging configs...";
         Task.Run(async () =>
         {
             foreach (var p in Profiles)

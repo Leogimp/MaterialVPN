@@ -55,10 +55,10 @@ $ctx = Get-AppWindow
 $steps['window'] = "found $($ctx.Rect.Width)x$($ctx.Rect.Height)"
 
 # 1. add the VLESS node via the Add dialog
-Click-Name $ctx 'Nodes'
+Click-Name $ctx 'Configs'
 Click-Name $ctx 'Add'
 Start-Sleep -Milliseconds 600
-$dlgCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'Add node')
+$dlgCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'Add config')
 $dlg = $ctx.Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $dlgCond)
 if (-not $dlg) { throw "add dialog did not open" }
 $editCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
