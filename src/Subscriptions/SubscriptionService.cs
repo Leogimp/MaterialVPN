@@ -26,6 +26,7 @@ public sealed class SubscriptionService : IDisposable
 {
     private readonly HttpClient _http;
     private readonly string _file;
+    private readonly object _saveLock = new();
     private List<Subscription> _subs = new();
 
     public SubscriptionService(string? dataDirectory = null)
@@ -57,8 +58,13 @@ public sealed class SubscriptionService : IDisposable
 
     private void Save()
     {
-        var json = JsonSerializer.Serialize(_subs, new JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(_file, json);
+        lock (_saveLock)
+        {
+            var json = JsonSerializer.Serialize(_subs, new JsonSerializerOptions { WriteIndented = true });
+            var tmp = _file + ".tmp";
+            File.WriteAllText(tmp, json);
+            File.Move(tmp, _file, overwrite: true);
+        }
     }
 
     public async Task<bool> RefreshAsync(Subscription sub)
@@ -89,8 +95,11 @@ public sealed class SubscriptionService : IDisposable
 
     public async Task RefreshAllAsync()
     {
-        foreach (var s in _subs.ToList())
-            await RefreshAsync(s);
+        var subs = _subs.ToList();
+        await Parallel.ForEachAsync(subs, new ParallelOptions { MaxDegreeOfParallelism = 4 }, async (s, _) =>
+        {
+            await RefreshAsync(s).ConfigureAwait(false);
+        });
     }
 
     public void AddLocalLink(string link)

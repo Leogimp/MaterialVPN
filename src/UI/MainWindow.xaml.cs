@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -15,6 +16,11 @@ namespace VpnApp;
 public partial class MainWindow : Window
 {
     public MainViewModel ViewModel { get; } = new();
+
+    private readonly TrayIconService _tray = new();
+    private bool _trayAnnounced;
+    private bool _trayExit;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -22,7 +28,73 @@ public partial class MainWindow : Window
         // never exceed the work area: the window is not resizable, so a fixed
         // 800px height would push the action bar off small laptop screens
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
-        Closed += (_, _) => ViewModel.Shutdown();
+        Closed += (_, _) =>
+        {
+            ViewModel.Shutdown();
+            _tray.Dispose();
+        };
+
+        // close (X button, Alt+F4) parks the app in the tray; the VPN stays up.
+        // A real exit only happens via the tray menu's Exit entry.
+        Closing += OnWindowClosing;
+
+        _tray.RestoreRequested += ShowFromTray;
+        _tray.ToggleConnectRequested += () =>
+        {
+            if (ViewModel.ConnectCommand.CanExecute(null))
+                ViewModel.ConnectCommand.Execute(null);
+        };
+        _tray.ExitRequested += ExitFromTray;
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+
+        _tray.UpdateState(ViewModel.IsBusy, ViewModel.IsConnected, ViewModel.HasError);
+        _tray.Show();
+    }
+
+    // ----- tray lifecycle -----
+
+    private void OnWindowClosing(object? sender, CancelEventArgs e)
+    {
+        if (_trayExit) return; // real exit: let the window close
+        e.Cancel = true;
+        MinimizeToTray();
+    }
+
+    private void MinimizeToTray()
+    {
+        ViewModel.SuspendUiWork();
+        _tray.Show();
+        if (!_trayAnnounced)
+        {
+            _trayAnnounced = true;
+            _tray.ShowBalloon("Virtual Shield is still running",
+                "The VPN connection stays active in the background. Use the tray icon to restore or exit.");
+        }
+        Hide();
+    }
+
+    public void ShowFromTray()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        ViewModel.ResumeUiWork();
+    }
+
+    private void ExitFromTray()
+    {
+        _trayExit = true;
+        ViewModel.Shutdown();
+        _tray.Dispose();
+        Application.Current.Shutdown();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not (nameof(MainViewModel.IsConnected) or
+            nameof(MainViewModel.IsBusy) or nameof(MainViewModel.HasError)))
+            return;
+        _tray.UpdateState(ViewModel.IsBusy, ViewModel.IsConnected, ViewModel.HasError);
     }
 
     private void Group_Checked(object sender, RoutedEventArgs e)

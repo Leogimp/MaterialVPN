@@ -155,7 +155,7 @@
 
     <!--  Card as a clickable button  -->
     <Style x:Key="CardButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Background" Value="{StaticResource BrushSurfaceContainer}"/>
+        <Setter Property="Background" Value="{StaticResource BrushSurface}"/>
         <Setter Property="Foreground" Value="{StaticResource BrushOnSurface}"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="Template">
@@ -211,7 +211,7 @@
 
     <!--  M3 card (non-interactive)  -->
     <Style x:Key="CardStyle" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource BrushSurfaceContainer}"/>
+        <Setter Property="Background" Value="{StaticResource BrushSurface}"/>
         <Setter Property="CornerRadius" Value="20"/>
     </Style>
 
@@ -295,7 +295,7 @@
     <Style x:Key="OrbButtonStyle" TargetType="Button">
         <Setter Property="Width" Value="164"/>
         <Setter Property="Height" Value="164"/>
-        <Setter Property="Background" Value="{StaticResource BrushSurfaceContainer}"/>
+        <Setter Property="Background" Value="{StaticResource BrushSurface}"/>
         <Setter Property="Foreground" Value="{StaticResource BrushPrimary}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource PrimaryFocusVisualStyle}"/>

@@ -178,7 +178,6 @@ public sealed class CoreController : IDisposable
 
             var cfg = SingBoxConfigBuilder.Build(profile, mtu, stack, ClashApiSecret);
             File.WriteAllText(_configPath, cfg);
-            SingBoxConfigBuilder.WriteDebug(profile, mtu, stack, clashApiSecret: ClashApiSecret);
 
             var psi = new ProcessStartInfo
             {
@@ -348,16 +347,19 @@ public sealed class CoreController : IDisposable
         }
     }
 
+    private static readonly HttpClient ClashProbeHttp = new()
+    {
+        Timeout = TimeSpan.FromSeconds(1)
+    };
+
     private static async Task<bool> ProbeClashApiAsync(string secret)
     {
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
-            using var http = new HttpClient();
             using var req = new HttpRequestMessage(HttpMethod.Get, $"http://{SingBoxConfigBuilder.ClashApiEndpoint}/version");
             if (!string.IsNullOrEmpty(secret))
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
-            using var resp = await http.SendAsync(req, cts.Token).ConfigureAwait(false);
+            using var resp = await ClashProbeHttp.SendAsync(req).ConfigureAwait(false);
             return resp.IsSuccessStatusCode;
         }
         catch { return false; }

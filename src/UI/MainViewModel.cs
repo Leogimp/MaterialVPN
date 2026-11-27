@@ -75,6 +75,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private ulong _lastUp;
     private bool _lastValid;
     private int _shutdown;
+    private bool _uiSuspended;
 
     private NodeTab? _selectedTab;
     private VlessProfile? _selected;
@@ -502,6 +503,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         UpdateSessionText();
         _lastValid = false;
         StopMonitors(); // ensure clean state
+        // window parked in the tray: keep no per-second UI polling alive,
+        // ResumeUiWork() restarts the monitors once the window is shown again
+        if (_uiSuspended) return;
         _trafficCts = new CancellationTokenSource();
         var ct = _trafficCts.Token;
         _ = Task.Run(() => MonitorLoopAsync(ct), ct);
@@ -513,6 +517,23 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _trafficCts?.Cancel();
         _trafficCts = null;
         _durationTimer.Stop();
+    }
+
+    /// <summary>
+    /// Window was closed to the tray: stop every UI-driven loop (traffic poll,
+    /// session timer). The sing-box backend keeps running untouched.
+    /// </summary>
+    public void SuspendUiWork()
+    {
+        _uiSuspended = true;
+        StopMonitors();
+    }
+
+    /// <summary>Window is visible again: restart the live monitors if connected.</summary>
+    public void ResumeUiWork()
+    {
+        _uiSuspended = false;
+        if (_isConnected) StartMonitors();
     }
 
     public void Shutdown()
@@ -534,6 +555,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// live speeds, session totals and config latency.</summary>
     private async Task MonitorLoopAsync(CancellationToken ct)
     {
+        var nextLatencyProbeUtc = DateTime.UtcNow;
         while (!ct.IsCancellationRequested)
         {
             try
@@ -553,13 +575,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
             }
             catch (Exception) { /* controller not ready yet - retry next tick */ }
 
-            // latency probe of the selected config
+            // latency probe of the selected config (throttled to reduce direct connection churn)
             var sel = _selected;
-            if (sel != null)
+            if (sel != null && DateTime.UtcNow >= nextLatencyProbeUtc)
             {
                 var ms = await ProbeLatencyAsync(sel);
                 if (!ct.IsCancellationRequested && ms != null)
                     Application.Current?.Dispatcher?.Invoke(() => LatencyText = ms + "ms");
+                nextLatencyProbeUtc = DateTime.UtcNow.AddSeconds(15);
             }
 
             try { await Task.Delay(1000, ct); }
@@ -669,22 +692,31 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private void Ping()
     {
         Status = "Pinging configs...";
+        var profiles = Profiles.ToList();
         Task.Run(async () =>
         {
-            foreach (var p in Profiles)
+            await Parallel.ForEachAsync(profiles, new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (p, ct) =>
             {
+                string desc;
                 try
                 {
                     var t = System.Diagnostics.Stopwatch.StartNew();
                     using var c = new TcpClient();
-                    var conn = c.ConnectAsync(p.Host, p.Port);
-                    if (await Task.WhenAny(conn, Task.Delay(2000)) == conn && c.Connected)
-                        p.Description = "ping " + t.ElapsedMilliseconds + " ms";
-                    else p.Description = "timeout";
+                    var conn = c.ConnectAsync(p.Host, p.Port, ct).AsTask();
+                    if (await Task.WhenAny(conn, Task.Delay(2000, ct)) == conn && c.Connected)
+                        desc = "ping " + t.ElapsedMilliseconds + " ms";
+                    else
+                        desc = "timeout";
                 }
-                catch { p.Description = "timeout"; }
-            }
-            System.Windows.Application.Current?.Dispatcher?.Invoke(() =>
+                catch
+                {
+                    desc = "timeout";
+                }
+
+                Application.Current?.Dispatcher?.Invoke(() => p.Description = desc);
+            });
+
+            Application.Current?.Dispatcher?.Invoke(() =>
             {
                 LoadProfiles();
                 if (_selected != null)
