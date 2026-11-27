@@ -18,6 +18,7 @@
     <Color x:Key="ColorOnSurface">#FFE6E1E3</Color>
     <Color x:Key="ColorOnSurfaceVariant">#FFCAC4D0</Color>
     <Color x:Key="ColorError">#FFFFB4AB</Color>
+    <Color x:Key="ColorDivider">#4049454F</Color>
 
     <SolidColorBrush x:Key="BrushBackground" Color="{StaticResource ColorBackground}"/>
     <SolidColorBrush x:Key="BrushSurface" Color="{StaticResource ColorSurface}"/>
@@ -34,6 +35,8 @@
     <SolidColorBrush x:Key="BrushOnSurface" Color="{StaticResource ColorOnSurface}"/>
     <SolidColorBrush x:Key="BrushOnSurfaceVariant" Color="{StaticResource ColorOnSurfaceVariant}"/>
     <SolidColorBrush x:Key="BrushError" Color="{StaticResource ColorError}"/>
+    <SolidColorBrush x:Key="BrushDivider" Color="{StaticResource ColorDivider}"/>
+    <SolidColorBrush x:Key="BrushPlaceholder" Color="#CCCAC4D0"/>
 
     <FontFamily x:Key="FontFamilyApp">Segoe UI</FontFamily>
     <FontFamily x:Key="FontFamilyIcons">Segoe MDL2 Assets</FontFamily>
@@ -50,6 +53,39 @@
         <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="Foreground" Value="{StaticResource BrushOnSurface}"/>
     </Style>
+    <Style x:Key="DisplayMediumStyle" TargetType="TextBlock" BasedOn="{StaticResource DisplayLargeStyle}">
+        <Setter Property="FontSize" Value="40"/>
+    </Style>
+    <Style x:Key="BodySmallStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{StaticResource BrushOutline}"/>
+    </Style>
+    <Style x:Key="CardTitleStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="CardIconTileStyle" TargetType="Border">
+        <Setter Property="Width" Value="34"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="Background" Value="{StaticResource BrushSurfaceContainerHigh}"/>
+    </Style>
+
+    <!--  Keyboard focus indicator for buttons: themed purple ring instead of the
+          near-invisible system dashed rectangle on dark surfaces  -->
+    <Style x:Key="PrimaryFocusVisualStyle" TargetType="Control">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Margin="-3" SnapsToDevicePixels="True"
+                               Stroke="{StaticResource BrushPrimary}" StrokeThickness="2"
+                               RadiusX="16" RadiusY="16"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 
     <!--  Text: color comes from inheritance (Window/controls set Foreground).
           Do not add an implicit TextBlock Foreground style: it would override
@@ -63,10 +99,11 @@
         <Setter Property="Padding" Value="16,8"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PrimaryFocusVisualStyle}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="17"
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="18"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                           RecognizesAccessKey="False"/>
@@ -108,7 +145,7 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Background" Value="#33D0BCFF"/>
-                            <Setter Property="Foreground" Value="#66381E72"/>
+                            <Setter Property="Foreground" Value="White"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -133,7 +170,7 @@
                             <Setter TargetName="Bd" Property="Background" Value="{StaticResource BrushSurfaceContainerHigh}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bd" Property="Opacity" Value="0.8"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource BrushSurfaceContainerHighest}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
@@ -148,6 +185,7 @@
     <Style x:Key="IconButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Padding" Value="8"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -156,6 +194,9 @@
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#2ACAC4D0"/>
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#33CAC4D0"/>
                         </Trigger>
@@ -222,6 +263,7 @@
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FontWeight" Value="Medium"/>
         <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
@@ -368,13 +410,15 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="14">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="14"
+                            BorderThickness="2" BorderBrush="Transparent">
                         <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
                                       VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{StaticResource BrushSurfaceContainerHigh}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BrushPrimary}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -454,7 +498,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Border x:Name="Bd" Background="#66938F99" CornerRadius="3" Margin="2"/>
+                    <Border x:Name="Bd" Background="#FF49454F" CornerRadius="3" Margin="2"/>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#99CAC4D0"/>

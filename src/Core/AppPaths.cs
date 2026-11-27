@@ -10,38 +10,15 @@ public static class AppPaths
 
     private static string ResolveDataDirectory()
     {
-        var appDir = Path.Combine(AppContext.BaseDirectory, "data");
-        var legacyDir = Path.Combine(
+        // Single canonical store for every copy of the app (debug build, publish
+        // build, any concurrently running instance): %APPDATA%\VpnClient.
+        // Previously the store lived next to each exe ("exe\data"), so a debug
+        // build and a publish build each kept their own configs/subscriptions
+        // and went out of sync when several agents ran different copies.
+        var dir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppName);
-
-        try
-        {
-            Directory.CreateDirectory(appDir);
-            MigrateLegacyData(appDir, legacyDir);
-            return appDir;
-        }
-        catch
-        {
-            Directory.CreateDirectory(legacyDir);
-            return legacyDir;
-        }
-    }
-
-    private static void MigrateLegacyData(string appDir, string legacyDir)
-    {
-        try
-        {
-            if (!Directory.Exists(legacyDir)) return;
-
-            foreach (var name in new[] { "subscriptions.json", "settings.json" })
-            {
-                var dst = Path.Combine(appDir, name);
-                var src = Path.Combine(legacyDir, name);
-                if (File.Exists(dst) || !File.Exists(src)) continue;
-                File.Copy(src, dst, overwrite: false);
-            }
-        }
-        catch { }
+        Directory.CreateDirectory(dir);
+        return dir;
     }
 
     public static void Log(string message)

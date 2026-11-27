@@ -14,6 +14,18 @@ public sealed class StringNotEmptyToVisibility : IValueConverter
         => Binding.DoNothing;
 }
 
+public sealed class StringEmptyToVisibility : IValueConverter
+{
+    // Visible only when there is truly no text: a whitespace-only input (e.g. a
+    // stray space) must hide the placeholder, otherwise the caret renders after
+    // the invisible space and appears in the middle of the hint text.
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => string.IsNullOrEmpty(value as string) ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => Binding.DoNothing;
+}
+
 public sealed class EnumEqualToBool : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -39,6 +51,15 @@ public sealed class CountNotZeroToVisibility : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => Binding.DoNothing;
+}
+
+public sealed class BoolToVisibility : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is true ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is Visibility.Visible;
 }
 
 public sealed class IntEqualToBool : IValueConverter

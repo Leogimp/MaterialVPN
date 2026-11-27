@@ -7,19 +7,22 @@
         WindowStyle="None" AllowsTransparency="False"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BrushBackground}" Foreground="{StaticResource BrushOnSurface}"
-        FontFamily="{StaticResource FontFamilyApp}" FontSize="{StaticResource FontSizeApp}">
+        FontFamily="{StaticResource FontFamilyApp}" FontSize="{StaticResource FontSizeApp}"
+        PreviewKeyDown="Window_PreviewKeyDown">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="36" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
     <Window.Resources>
         <local:StringNotEmptyToVisibility x:Key="StringNotEmptyToVisibility"/>
+        <local:BoolToVisibility x:Key="BoolToVisibility"/>
         <local:EnumEqualToBool x:Key="StackToBool"/>
         <local:CountZeroToVisibility x:Key="CountZeroToVisibility"/>
         <local:CountNotZeroToVisibility x:Key="CountNotZeroToVisibility"/>
         <local:IntEqualToBool x:Key="IntEqualToBool"/>
+        <local:StringEmptyToVisibility x:Key="StringEmptyToVisibility"/>
     </Window.Resources>
 
-    <Border BorderBrush="#4049454F" BorderThickness="1">
+    <Border BorderBrush="{StaticResource BrushDivider}" BorderThickness="1">
         <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="36"/>
@@ -52,7 +55,16 @@
         </Grid>
 
         <!--  =======================  CONTENT PAGES  =======================  -->
-        <Grid Grid.Row="1">
+        <Grid Grid.Row="1" x:Name="PagesHost">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsAddOpen}" Value="True">
+                            <Setter Property="IsEnabled" Value="False"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
 
             <!--  ============  PAGE 0: SHIELD  ============  -->
             <Grid>
@@ -221,7 +233,7 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <TextBlock Grid.Row="0" Text="Configs" Style="{StaticResource DisplayLargeStyle}" FontSize="40" Margin="24,26,24,14"/>
+                <TextBlock Grid.Row="0" Text="Configs" Style="{StaticResource DisplayMediumStyle}" Margin="24,26,24,14"/>
 
                 <!-- group switch / add config -->
                 <Grid Grid.Row="1" Margin="20,0,20,14">
@@ -283,10 +295,10 @@
                                         <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Medium"
                                                    TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{Binding Description}" FontSize="12"
-                                                   Foreground="{StaticResource BrushOutline}" Margin="0,2,0,0"
+                                                   Foreground="{StaticResource BrushOnSurfaceVariant}" Margin="0,2,0,0"
                                                    TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{Binding Host}" FontSize="11.5"
-                                                   Foreground="#66938F99" Margin="0,2,0,0"
+                                                   Foreground="{StaticResource BrushOutline}" Margin="0,2,0,0"
                                                    TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
                                     <Button Grid.Column="2" Style="{StaticResource IconButtonStyle}" Margin="0,0,2,0"
@@ -341,7 +353,7 @@
                             <ColumnDefinition Width="8"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                    <Button Style="{StaticResource FilledButtonStyle}" Command="{Binding AddCommand}" Padding="0,11" ToolTip="Paste a vless:// or ss:// link">
+                    <Button x:Name="AddBarButton" Style="{StaticResource FilledButtonStyle}" Command="{Binding AddCommand}" Padding="0,11" ToolTip="Paste a vless:// or ss:// link">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE710;" Style="{StaticResource GlyphStyle}" FontSize="14" Margin="0,0,7,0"/>
                             <TextBlock Text="Add" FontWeight="Medium"/>
@@ -376,7 +388,7 @@
                     </Style>
                 </Grid.Style>
                 <StackPanel Margin="20,0,20,16">
-                    <TextBlock Text="Statistics" Style="{StaticResource DisplayLargeStyle}" FontSize="40" Margin="4,26,0,14"/>
+                    <TextBlock Text="Statistics" Style="{StaticResource DisplayMediumStyle}" Margin="4,26,0,14"/>
 
                     <Border Style="{StaticResource CardStyle}" Padding="22,20">
                         <StackPanel>
@@ -463,7 +475,7 @@
                     </Style>
                 </Grid.Style>
                 <StackPanel Margin="20,0,20,16">
-                    <TextBlock Text="Settings" Style="{StaticResource DisplayLargeStyle}" FontSize="40" Margin="4,26,0,14"/>
+                    <TextBlock Text="Settings" Style="{StaticResource DisplayMediumStyle}" Margin="4,26,0,14"/>
 
                     <Border Style="{StaticResource CardStyle}" Padding="20,18">
                         <StackPanel>
@@ -526,7 +538,16 @@
         </Grid>
 
         <!--  =======================  BOTTOM NAVIGATION  =======================  -->
-        <Border Grid.Row="2" Background="{StaticResource BrushSurface}" BorderBrush="#4049454F" BorderThickness="0,1,0,0">
+        <Border Grid.Row="2" x:Name="NavHost" Background="{StaticResource BrushSurface}" BorderBrush="{StaticResource BrushDivider}" BorderThickness="0,1,0,0">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsAddOpen}" Value="True">
+                            <Setter Property="IsEnabled" Value="False"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <UniformGrid Columns="4" Margin="8,10,8,0">
                 <RadioButton GroupName="nav" Style="{StaticResource NavButtonStyle}"
                              Content="Shield" Tag="&#xEA18;" CommandParameter="0" Checked="Nav_Checked"
@@ -542,6 +563,131 @@
                              IsChecked="{Binding SelectedPageIndex, Converter={StaticResource IntEqualToBool}, ConverterParameter=3}"/>
             </UniformGrid>
         </Border>
+
+        <!--  =======================  ADD CONFIG OVERLAY  =======================  -->
+        <Grid x:Name="AddOverlay" Grid.Row="1" Grid.RowSpan="2" Background="{StaticResource BrushBackground}"
+              Visibility="{Binding IsAddOpen, Converter={StaticResource BoolToVisibility}}"
+              IsVisibleChanged="AddOverlay_IsVisibleChanged">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- header -->
+            <StackPanel Grid.Row="0" Margin="20,20,20,0">
+                <Button Style="{StaticResource IconButtonStyle}" Command="{Binding CloseAddCommand}"
+                        HorizontalAlignment="Left" Margin="-8,0,0,0"
+                        AutomationProperties.Name="Cancel"
+                        ToolTip="Cancel">
+                    <TextBlock Text="&#xE72B;" Style="{StaticResource GlyphStyle}" FontSize="13"
+                               Foreground="{StaticResource BrushOnSurfaceVariant}"/>
+                </Button>
+                <TextBlock Text="Add config" Style="{StaticResource DisplayMediumStyle}" Margin="0,4,0,0"
+                           AutomationProperties.HeadingLevel="Level1"/>
+            </StackPanel>
+
+            <!-- import options + input (scrollable so the action bar stays reachable at any DPI) -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="20,14,20,0">
+                    <TextBlock Text="Import options" Style="{StaticResource LabelMediumStyle}" Margin="0,0,0,8"
+                               AutomationProperties.HeadingLevel="Level2"/>
+                    <UniformGrid Columns="3">
+                        <Button Style="{StaticResource CardButtonStyle}" Padding="10,12" Margin="0,0,8,0"
+                                Click="ScanQr_Click" ToolTip="Scan a QR code shown anywhere on your screen"
+                                AutomationProperties.Name="Scan QR code">
+                            <StackPanel>
+                                <Border Style="{StaticResource CardIconTileStyle}">
+                                    <TextBlock Text="&#xED14;" Style="{StaticResource GlyphStyle}" FontSize="16"
+                                               Foreground="{StaticResource BrushOnSurfaceVariant}"/>
+                                </Border>
+                                <TextBlock Text="Scan QR code" Style="{StaticResource CardTitleStyle}" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource CardButtonStyle}" Padding="10,12" Margin="0,0,8,0"
+                                Click="ImportFile_Click" ToolTip="Import a link from a txt, conf or json file"
+                                AutomationProperties.Name="Import from file">
+                            <StackPanel>
+                                <Border Style="{StaticResource CardIconTileStyle}">
+                                    <TextBlock Text="&#xE8E5;" Style="{StaticResource GlyphStyle}" FontSize="16"
+                                               Foreground="{StaticResource BrushOnSurfaceVariant}"/>
+                                </Border>
+                                <TextBlock Text="From file" Style="{StaticResource CardTitleStyle}" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource CardButtonStyle}" Padding="10,12"
+                                Click="ImportClipboard_Click" ToolTip="Paste the link currently on the clipboard"
+                                AutomationProperties.Name="Import from clipboard">
+                            <StackPanel>
+                                <Border Style="{StaticResource CardIconTileStyle}">
+                                    <TextBlock Text="&#xE77F;" Style="{StaticResource GlyphStyle}" FontSize="16"
+                                               Foreground="{StaticResource BrushOnSurfaceVariant}"/>
+                                </Border>
+                                <TextBlock Text="From clipboard" Style="{StaticResource CardTitleStyle}" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+
+                    <!-- divider + manual input -->
+                    <Grid Margin="0,18,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Rectangle Fill="{StaticResource BrushDivider}" Height="1" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="or paste a link" Style="{StaticResource LabelMediumStyle}" Margin="10,0,10,0"/>
+                        <Rectangle Grid.Column="2" Fill="{StaticResource BrushDivider}" Height="1" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid Margin="0,8,0,0">
+                        <TextBox x:Name="AddInputBox"
+                                 Text="{Binding AddInput, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Config link"/>
+                        <TextBlock Text="vless:// · ss:// · subscription URL"
+                                   Margin="14,0,14,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                   FontSize="13" Foreground="{StaticResource BrushPlaceholder}"
+                                   Visibility="{Binding AddInput, Converter={StaticResource StringEmptyToVisibility}}"/>
+                    </Grid>
+                    <!--  hint / error line: wraps to two lines, announced politely, always in the UIA tree  -->
+                    <TextBlock MinHeight="34" Margin="0,8,0,0" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite"
+                               Text="{Binding AddMessage}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource BodySmallStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding AddMessageIsError}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource BrushError}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- action bar -->
+            <Border Grid.Row="2" Background="{StaticResource BrushSurface}" BorderBrush="{StaticResource BrushDivider}"
+                    BorderThickness="0,1,0,0" Padding="20,12,20,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Button Content="Cancel" Command="{Binding CloseAddCommand}" Padding="0,11"/>
+                    <Button Grid.Column="2" Style="{StaticResource FilledButtonStyle}" Command="{Binding ConfirmAddCommand}"
+                            Padding="0,11" ToolTip="Add the config entered above" ToolTipService.ShowOnDisabled="True"
+                            AutomationProperties.Name="Add config">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" Style="{StaticResource GlyphStyle}" FontSize="14" Margin="0,0,8,0"/>
+                            <TextBlock Text="Add" FontWeight="Medium"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </Grid>
         </Grid>
         </Border>
 </Window>

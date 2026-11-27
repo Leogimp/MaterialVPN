@@ -96,6 +96,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private bool _isConnected;
     private bool _isBusy;
     private bool _hasError;
+    private bool _isAddOpen;
+    private string _addInput = "";
+    private string _addMessage = "";
+    private bool _addMessageIsError;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -119,6 +123,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ConnectCommand = new RelayCommand(async _ => await ToggleConnectAsync(),
             _ => _selected != null || _core.State is CoreState.Connected or CoreState.Connecting);
         AddCommand = new RelayCommand(_ => OnAdd());
+        ConfirmAddCommand = new RelayCommand(_ => ConfirmAdd(), _ => !string.IsNullOrWhiteSpace(AddInput));
+        CloseAddCommand = new RelayCommand(_ => CloseAdd());
         UpdateCommand = new RelayCommand(async _ => await UpdateAsync());
         PingCommand = new RelayCommand(_ => Ping());
         SaveSettingsCommand = new RelayCommand(_ => SaveSettings());
@@ -284,12 +290,53 @@ public sealed class MainViewModel : INotifyPropertyChanged
         set { _selectedStack = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedStack))); }
     }
 
+    // ----- add config panel -----
+
+    public bool IsAddOpen
+    {
+        get => _isAddOpen;
+        private set { _isAddOpen = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAddOpen))); }
+    }
+
+    public string AddInput
+    {
+        get => _addInput;
+        set
+        {
+            _addInput = value ?? "";
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AddInput)));
+            CommandManager.InvalidateRequerySuggested(); // enables/disables the Add button live
+        }
+    }
+
+    /// <summary>Hint / error line under the input box of the add panel.</summary>
+    public string AddMessage
+    {
+        get => _addMessage;
+        private set { _addMessage = value ?? ""; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AddMessage))); }
+    }
+
+    public bool AddMessageIsError
+    {
+        get => _addMessageIsError;
+        private set { _addMessageIsError = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AddMessageIsError))); }
+    }
+
+    public void SetAddMessage(string message, bool isError = false)
+    {
+        // prefix errors with a glyph so the state doesn't rely on color alone
+        AddMessage = isError && !string.IsNullOrEmpty(message) ? "✕ " + message : message;
+        AddMessageIsError = isError;
+    }
+
     public string DataDirectoryPath => AppPaths.DataDirectory;
 
     // ----- commands -----
 
     public ICommand ConnectCommand { get; }
     public ICommand AddCommand { get; }
+    public ICommand ConfirmAddCommand { get; }
+    public ICommand CloseAddCommand { get; }
     public ICommand UpdateCommand { get; }
     public ICommand PingCommand { get; }
     public ICommand SaveSettingsCommand { get; }
@@ -316,9 +363,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasAnyConfigs)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasTabs)));
 
-        if (!HasAnyConfigs)
-            Status = "No configs yet ΓÇö add a vless:// or ss:// link, or add a subscription URL";
-        else if (Status == "No configs yet ΓÇö add a vless:// or ss:// link, or add a subscription URL")
+        if (HasAnyConfigs && Status.StartsWith("No configs yet", StringComparison.Ordinal))
             Status = "";
     }
 
@@ -498,7 +543,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 var up = doc.RootElement.TryGetProperty("uploadTotal", out var u) && u.TryGetUInt64(out var uv) ? uv : 0UL;
                 Application.Current?.Dispatcher?.Invoke(() => ApplyTraffic(down, up));
             }
-            catch (Exception) { /* controller not ready yet ΓÇö retry next tick */ }
+            catch (Exception) { /* controller not ready yet - retry next tick */ }
 
             // latency probe of the selected config
             var sel = _selected;
@@ -536,45 +581,54 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void OnAdd()
     {
+        AddInput = "";
+        SetAddMessage("");
+        IsAddOpen = true;
+    }
+
+    private void CloseAdd() => IsAddOpen = false;
+
+    private void ConfirmAdd()
+    {
         try
         {
-            VpnCore.AppPaths.Log("OnAdd clicked");
-            var dlg = new AddDialogWindow();            dlg.Owner = System.Windows.Application.Current.MainWindow;
-            var result = dlg.ShowDialog();
-            VpnCore.AppPaths.Log("Add dialog result: " + result);
-            if (result == true)
+            var text = AddInput?.Trim() ?? "";
+            if (string.IsNullOrEmpty(text))
             {
-                var text = dlg.Input?.Trim() ?? "";
-                if (string.IsNullOrEmpty(text)) return;
-                Subscription? addedSub = null;
-                bool addedLocal = false;
-                if (text.StartsWith("vless://", StringComparison.OrdinalIgnoreCase) ||
-                    text.StartsWith("ss://", StringComparison.OrdinalIgnoreCase))
-                {
-                    _subs.AddLocalLink(text);
-                    addedLocal = true;
-                }
-                else if (text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-                {
-                    addedSub = _subs.AddSubscription("Sub " + (_subs.Subscriptions.Count + 1), text);
-                }
-                else
-                {
-                    Status = "Unsupported link ΓÇö expected vless://, ss:// or http(s)://";
-                    return;
-                }
-                LoadProfiles();
-                if (addedLocal)
-                    SelectedTab = Tabs.FirstOrDefault(t => t.IsManual) ?? SelectedTab;
-                else if (addedSub != null)
-                    SelectedTab = Tabs.FirstOrDefault(t => ReferenceEquals(t.Subscription, addedSub)) ?? SelectedTab;
-                Status = "";
+                SetAddMessage("Paste a vless://, ss:// or http(s):// link first", isError: true);
+                return;
             }
+            Subscription? addedSub = null;
+            bool addedLocal = false;
+            if (text.StartsWith("vless://", StringComparison.OrdinalIgnoreCase) ||
+                text.StartsWith("ss://", StringComparison.OrdinalIgnoreCase))
+            {
+                _subs.AddLocalLink(text);
+                addedLocal = true;
+            }
+            else if (text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                addedSub = _subs.AddSubscription("Sub " + (_subs.Subscriptions.Count + 1), text);
+            }
+            else
+            {
+                SetAddMessage("Unsupported link - expected vless://, ss:// or http(s)://", isError: true);
+                return;
+            }
+            LoadProfiles();
+            if (addedLocal)
+                SelectedTab = Tabs.FirstOrDefault(t => t.IsManual) ?? SelectedTab;
+            else if (addedSub != null)
+                SelectedTab = Tabs.FirstOrDefault(t => ReferenceEquals(t.Subscription, addedSub)) ?? SelectedTab;
+            Status = "";
+            AddInput = "";
+            SetAddMessage("");
+            IsAddOpen = false;
         }
         catch (Exception ex)
         {
-            VpnCore.AppPaths.Log("OnAdd error: " + ex);
-            Status = "Error: " + ex.Message;
+            VpnCore.AppPaths.Log("ConfirmAdd error: " + ex);
+            SetAddMessage("Error: " + ex.Message, isError: true);
         }
     }
 
