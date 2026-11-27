@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="4000" viewBox="0 0 4000 4000">
+  <defs>
+    <!-- Vertical gradient matching the app icon: lighter top, lavender bottom -->
+    <linearGradient id="shieldStroke" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#EADDFF"/>
+      <stop offset="1" stop-color="#D0BCFF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background: app background (#141314, Theme.xaml ColorBackground) -->
+  <rect width="4000" height="4000" fill="#141314"/>
+
+  <!-- Outlined shield, same glyph as the in-app icon, stroke-only -->
+  <path
+    transform="translate(800,800) scale(100)"
+    fill="none"
+    stroke="url(#shieldStroke)"
+    stroke-width="2"
+    stroke-linejoin="round"
+    d="M12,1 L3,5 v6 c0,5.55 3.84,10.74 9,12 c5.16,-1.26 9,-6.45 9,-12 V5 L12,1 z"/>
+</svg>

@@ -11,8 +11,8 @@ public class E2 {
 }
 '@
 function Get-AppCtx {
-    $p = Get-Process VpnApp -ErrorAction SilentlyContinue
-    if (-not $p) { throw "VpnApp not running" }
+    $p = Get-Process MaterialVpn -ErrorAction SilentlyContinue
+    if (-not $p) { throw "MaterialVpn not running" }
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
     [E2]::SetWindowPos($p.MainWindowHandle, [IntPtr](-1), 0, 0, 0, 0, 0x0001 -bor 0x0002 -bor 0x0010) | Out-Null
     Start-Sleep -Milliseconds 400
@@ -38,8 +38,8 @@ function Get-Names($ctx) {
 $res = [ordered]@{}
 $ctx = Get-AppCtx
 
-# make sure we're on the Shield page (real mouse click on the nav radio)
-Click-Name $ctx 'Shield'
+# make sure we're on the Home page (real mouse click on the nav radio)
+Click-Name $ctx 'Home'
 
 # find the orb: the Button whose name is empty (the node card has text, the orb only a glyph)
 $btnCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)

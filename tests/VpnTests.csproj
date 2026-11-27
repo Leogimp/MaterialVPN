@@ -15,6 +15,6 @@
     <ProjectReference Include="..\src\Core\VpnCore.csproj" />
     <ProjectReference Include="..\src\Subscriptions\VpnSubscriptions.csproj" />
     <ProjectReference Include="..\src\Qr\VpnQr.csproj" />
-    <ProjectReference Include="..\src\UI\VpnApp.csproj" />
+    <ProjectReference Include="..\src\UI\MaterialVpn.csproj" />
   </ItemGroup>
 </Project>

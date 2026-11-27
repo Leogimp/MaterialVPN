@@ -11,7 +11,7 @@ using System.Windows.Input;
 using Microsoft.Win32;
 using VpnQr;
 
-namespace VpnApp;
+namespace MaterialVpn;
 
 public partial class MainWindow : Window
 {
@@ -67,7 +67,7 @@ public partial class MainWindow : Window
         if (!_trayAnnounced)
         {
             _trayAnnounced = true;
-            _tray.ShowBalloon("Virtual Shield is still running",
+            _tray.ShowBalloon("Material VPN is still running",
                 "The VPN connection stays active in the background. Use the tray icon to restore or exit.");
         }
         Hide();

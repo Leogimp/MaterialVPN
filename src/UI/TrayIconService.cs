@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 
-namespace VpnApp;
+namespace MaterialVpn;
 
 /// <summary>
 /// Minimal Win32 tray icon (Shell_NotifyIcon) hosted on a hidden HwndSource
@@ -42,7 +42,7 @@ public sealed class TrayIconService : IDisposable
     private readonly HwndSource _source;
     private readonly int _taskbarCreated;
     private IntPtr _hIcon;
-    private string _tooltip = "Virtual Shield";
+    private string _tooltip = "Material VPN";
     private string _stateKey = "";
     private bool _busy, _connected, _error;
     private bool _added;
@@ -75,10 +75,10 @@ public sealed class TrayIconService : IDisposable
         string key = error ? "error" : busy ? "busy" : connected ? "on" : "off";
         string tip = key switch
         {
-            "error" => "Virtual Shield - Error",
-            "busy" => "Virtual Shield - Connecting...",
-            "on" => "Virtual Shield - Protected",
-            _ => "Virtual Shield - Off",
+            "error" => "Material VPN - Error",
+            "busy" => "Material VPN - Connecting...",
+            "on" => "Material VPN - Protected",
+            _ => "Material VPN - Off",
         };
         if (key == _stateKey) return;
 
@@ -203,7 +203,7 @@ public sealed class TrayIconService : IDisposable
         }
     }
 
-    /// <summary>Draws a rounded shield on a transparent 32x32 bitmap and returns an owned HICON.</summary>
+    /// <summary>Draws a rounded badge on a transparent 32x32 bitmap and returns an owned HICON.</summary>
     private static IntPtr CreateIconHandle(Color color)
     {
         using var bmp = new Bitmap(32, 32);

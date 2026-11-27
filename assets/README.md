@@ -14,5 +14,5 @@ dotnet build -c Release
 Run the app:
 
 ```powershell
-dotnet run --project src/UI/VpnApp.csproj
+dotnet run --project src/UI/MaterialVpn.csproj
 ```

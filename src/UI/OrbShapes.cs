@@ -4,7 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 
-namespace VpnApp;
+namespace MaterialVpn;
 
 /// <summary>
 /// Material Design 3 expressive shape library for the connect orb.
@@ -44,7 +44,7 @@ public static class OrbShapes
 
     private static List<(Geometry Shape, double Weight)> BuildEntries() => new()
     {
-        // Only two-axis-symmetric shapes: the centered shield glyph stays
+        // Only two-axis-symmetric shapes: the centered orb glyph stays
         // visually centered inside every silhouette the orb can take.
         (Circle(), 1.00),                                            // Circle
         (RoundedRect(24), 1.00),                                     // Square

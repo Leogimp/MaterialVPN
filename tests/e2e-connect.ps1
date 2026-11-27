@@ -12,8 +12,8 @@ public class E2E {
 '@
 
 function Get-AppWindow {
-    $p = Get-Process VpnApp -ErrorAction SilentlyContinue
-    if (-not $p) { throw "VpnApp not running" }
+    $p = Get-Process MaterialVpn -ErrorAction SilentlyContinue
+    if (-not $p) { throw "MaterialVpn not running" }
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
     $r = $root.Current.BoundingRectangle
     [E2E]::SetWindowPos($p.MainWindowHandle, [IntPtr](-1), 0, 0, 0, 0, 0x0001 -bor 0x0002 -bor 0x0010) | Out-Null

@@ -14,7 +14,7 @@ using System.Windows.Threading;
 using VpnCore;
 using VpnSubscriptions;
 
-namespace VpnApp;
+namespace MaterialVpn;
 
 public sealed class RelayCommand : ICommand
 {
@@ -60,7 +60,6 @@ public sealed class NodeTab : INotifyPropertyChanged
 public sealed class MainViewModel : INotifyPropertyChanged
 {
     public const string GlyphPower = "\uE7E8";   // power button
-    public const string GlyphShield = "\uEA18";  // shield
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(2) };
 
@@ -82,7 +81,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private int _selectedPageIndex;
 
     private string _status = "";
-    private string _headerLabel = "Virtual Shield";
+    private string _headerLabel = "Material VPN";
     private string _statusDisplay = "Off";
     private string _orbIcon = GlyphPower;
     private string _currentNodeName = "No config selected";
@@ -183,7 +182,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         set { _selectedPageIndex = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedPageIndex))); }
     }
 
-    // ----- shield page state -----
+    // ----- home page state -----
 
     public bool IsConnected
     {
@@ -465,7 +464,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         switch (s)
         {
             case CoreState.Disconnected:
-                HeaderLabel = "Virtual Shield";
+                HeaderLabel = "Material VPN";
                 StatusDisplay = "Off";
                 OrbIcon = GlyphPower;
                 Status = "";

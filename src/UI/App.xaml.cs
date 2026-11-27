@@ -3,12 +3,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 
-namespace VpnApp;
+namespace MaterialVpn;
 
 public partial class App : Application
 {
-    private const string MutexName = @"Local\VirtualShield.VpnApp.SingleInstance";
-    private const string ActivateEventName = @"Local\VirtualShield.VpnApp.Activate";
+    private const string MutexName = @"Local\MaterialVpn.SingleInstance";
+    private const string ActivateEventName = @"Local\MaterialVpn.Activate";
 
     private static Mutex? _instanceMutex;
     private static EventWaitHandle? _activateEvent;
