@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared actions and states. -->
+    <string name="common_add_config">Add config</string>
+    <string name="common_connect">Connect</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_retry">Try again</string>
+    <string name="common_not_available">Not available</string>
+    <string name="common_profile_selected_state">Selected</string>
+    <string name="common_profile_not_selected_state">Not selected</string>
+    <string name="common_profile_select_description">Select profile %1$s</string>
+    <string name="common_profile_connect_description">Connect to %1$s</string>
+    <string name="common_profile_delete_description">Delete %1$s</string>
+
+    <!-- Demo mode uses the same disclosure wherever tunnel state is shown. -->
+    <string name="common_demo">Demo</string>
+    <string name="common_demo_connection_notice">Simulated connection; no traffic is routed</string>
+
+    <!-- Unit labels are supplied to DataFormat so numbers and units stay localized. -->
+    <string name="common_unit_byte" translatable="false">B</string>
+    <string name="common_unit_kilobyte" translatable="false">KB</string>
+    <string name="common_unit_megabyte" translatable="false">MB</string>
+    <string name="common_unit_gigabyte" translatable="false">GB</string>
+    <string name="common_unit_terabyte" translatable="false">TB</string>
+    <string name="common_unit_millisecond" translatable="false">ms</string>
+    <string name="common_unit_megabit_per_second" translatable="false">Mbps</string>
+
+    <!-- Realistic, resource-backed sample content for foundation previews. -->
+    <string name="common_preview_title">Shared components</string>
+    <string name="common_preview_neutral">Disconnected</string>
+    <string name="common_preview_active">Connected</string>
+    <string name="common_preview_busy">Connecting</string>
+    <string name="common_preview_error">Connection failed</string>
+    <string name="common_preview_download">Download</string>
+    <string name="common_preview_upload">Upload</string>
+    <string name="common_preview_session">Session time</string>
+    <string name="common_preview_profiles">Profiles</string>
+    <string name="common_preview_profile_title">Amsterdam · Primary</string>
+    <string name="common_preview_profile_subtitle">VLESS · TLS</string>
+    <string name="common_preview_import_qr">Scan QR code</string>
+    <string name="common_preview_import_file">From file</string>
+    <string name="common_preview_import_clipboard">From clipboard</string>
+    <string name="common_preview_empty_title">No configs yet</string>
+    <string name="common_preview_empty_body">Add a profile or import a subscription to get started.</string>
+</resources>

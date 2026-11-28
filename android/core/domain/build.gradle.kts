@@ -18,15 +18,17 @@ kotlin {
 
     sourceSets {
         val main by getting {
-            kotlin.srcDirs("model", "parser", "config", "subscription", "tunnel")
+            kotlin.srcDirs("model", "parser", "config", "subscription", "tunnel", "repository", "usecase", "util")
         }
     }
 }
 
 dependencies {
+    api(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
 
 dependencyLocking {
