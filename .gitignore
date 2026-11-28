@@ -4,3 +4,13 @@ publish/
 *.log
 *.user
 cache.db
+
+# Android local build state and machine-specific paths
+android/.gradle/
+android/.kotlin/
+android/**/build/
+android/local.properties
+android/.idea/
+android/captures/
+*.jks
+*.keystore

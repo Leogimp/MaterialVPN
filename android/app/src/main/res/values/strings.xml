@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Material VPN</string>
+    <string name="foundation_title">Android foundation</string>
+    <string name="foundation_summary">Native Kotlin and Material 3 project scaffold for the desktop-to-Android migration.</string>
+    <string name="tunnel_not_active_title">Tunnel not active in this build</string>
+    <string name="tunnel_not_active_body">The libbox and physical-device validation gate is still pending. This build does not start a VPN or route traffic.</string>
+    <string name="included_title">Included in Phase 1</string>
+    <string name="domain_title">Profile domain layer</string>
+    <string name="domain_detail">VLESS and Shadowsocks parsing, subscription parsing, deduplication, config builders and tunnel state rules.</string>
+    <string name="build_title">Build and quality checks</string>
+    <string name="build_detail">Gradle wrapper, dependency versions, formatting, lint and unit-test CI.</string>
+    <string name="security_title">Secure defaults</string>
+    <string name="security_detail">Backup disabled while encrypted storage is implemented; unknown security and transport values are rejected.</string>
+    <string name="next_gate">Next gate: obtain or build libbox 1.15+, then validate VPN consent, traffic, DNS, socket protection, clean shutdown and network handoff on a physical Android device.</string>
+</resources>

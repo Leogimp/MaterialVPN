@@ -2,8 +2,8 @@
 
 <img src="https://img.shields.io/badge/Material_VPN-D0BCFF?style=for-the-badge&labelColor=D0BCFF&logo=dotnet&logoColor=381E72" alt="Material VPN"/>
 
-### A VLESS / Shadowsocks client for Windows, built in **Material Design 3**
-(Beta)
+### A VLESS / Shadowsocks client for Windows, with an Android client in migration
+Built in **Material Design 3** · Windows beta
 
 *Dark purple · expressive morphing orb · lives in your tray*
 
@@ -42,29 +42,39 @@
 
 | Project | Role |
 | --- | --- |
-| `src/UI` (**MaterialVpn**) | WPF frontend — M3 theme, morphing orb, tray service, QR/file/clipboard import |
-| `src/Core` (**VpnCore**) | VLESS parser, sing-box config builder, core process controller, Clash API stats |
-| `src/Subscriptions` (**VpnSubscriptions**) | Subscription store: fetch, parse, merge and dedupe remote subs |
-| `src/Qr` (**VpnQr**) | Screen QR decoder (ZXing) for importing configs from anywhere on screen |
-| `tests` (**VpnTests**) | xUnit coverage for the parser, config builder and subscription logic |
+| `windows/src/UI` (**MaterialVpn**) | WPF frontend — M3 theme, morphing orb, tray service, QR/file/clipboard import |
+| `windows/src/Core` (**VpnCore**) | VLESS parser, sing-box config builder, core process controller, Clash API stats |
+| `windows/src/Subscriptions` (**VpnSubscriptions**) | Subscription store: fetch, parse, merge and dedupe remote subs |
+| `windows/src/Qr` (**VpnQr**) | Screen QR decoder (ZXing) for importing configs from anywhere on screen |
+| `windows/tests` (**VpnTests**) | xUnit coverage for the parser, config builder and subscription logic |
 
-The UI drives the bundled **sing-box** core over the **Wintun** driver — both binaries ship next to the executable (see [`assets`](assets)).
+The UI drives the bundled **sing-box** core over the **Wintun** driver — both binaries ship next to the executable (see [`windows/assets`](windows/assets)).
+
+## Repository layout
+
+```text
+windows/   Windows .NET/WPF client, xUnit tests and native assets
+android/   Native Kotlin/Compose client and Gradle build
+shared/    Cross-platform fixtures, contracts and documentation
+```
+
+The Android migration status and build instructions are in [`android/README.md`](android/README.md).
 
 ## Build & run
 
 ```powershell
-dotnet build -c Release
-dotnet run --project src/UI/MaterialVpn.csproj
+dotnet build -c Release windows/VpnClient.sln
+dotnet run --project windows/src/UI/MaterialVpn.csproj
 ```
 
 > [!NOTE]
 > The app manifest requests **administrator privileges** (needed to create the Wintun adapter). Accept the elevation prompt on launch.
 
-For an end-to-end connection test against a live profile, see `tests/e2e-connect.ps1`.
+For an end-to-end connection test against a live profile, see `windows/tests/e2e-connect.ps1`.
 
 ## Design system
 
-The UI implements a Material Design 3 dark purple scheme — all tokens live in [`src/UI/Themes/Theme.xaml`](src/UI/Themes/Theme.xaml):
+The UI implements a Material Design 3 dark purple scheme — all tokens live in [`windows/src/UI/Themes/Theme.xaml`](windows/src/UI/Themes/Theme.xaml):
 
 | Token | Value | Role |
 | --- | :---: | --- |
