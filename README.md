@@ -48,12 +48,12 @@ Built in **Material Design 3** · Windows beta
 | `windows/src/Qr` (**VpnQr**) | Screen QR decoder (ZXing) for importing configs from anywhere on screen |
 | `windows/tests` (**VpnTests**) | xUnit coverage for the parser, config builder and subscription logic |
 
-The UI drives the bundled **sing-box** core over the **Wintun** driver — both binaries ship next to the executable (see [`assets`](assets)).
+The UI drives the bundled **sing-box** core over the **Wintun** driver — both binaries ship next to the executable (see [`windows/assets`](windows/assets)).
 
 ## Repository layout
 
 ```text
-windows/   Windows .NET/WPF client and xUnit tests
+windows/   Windows .NET/WPF client, xUnit tests and native assets
 android/   Native Kotlin/Compose client and Gradle build
 shared/    Cross-platform fixtures, contracts and documentation
 ```

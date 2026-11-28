@@ -168,9 +168,9 @@ public class SingBoxConfigBuilderTests
     {
         var candidates = new[]
         {
-            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "assets", "sing-box.exe"),
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "assets", "sing-box.exe"),
+            Path.Combine(Directory.GetCurrentDirectory(), "windows", "assets", "sing-box.exe"),
             Path.Combine(Directory.GetCurrentDirectory(), "assets", "sing-box.exe"),
-            @"C:\Users\zephrus\Documents\Organizer\Projects\VPN\assets\sing-box.exe",
         };
         return candidates.Select(Path.GetFullPath).FirstOrDefault(File.Exists);
     }
