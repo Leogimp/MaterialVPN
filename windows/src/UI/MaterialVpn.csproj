@@ -15,9 +15,9 @@
   <ItemGroup>
     <!-- Ship the sing-box core + wintun driver next to the exe so FindSingBox() resolves them.
          Architecture-specific assets: win-x86 uses the 386 builds, everything else (incl. win-x64) uses amd64. -->
-    <None Include="..\..\assets\x86\sing-box.exe" CopyToOutputDirectory="PreserveNewest" Link="sing-box.exe" Condition="'$(RuntimeIdentifier)' == 'win-x86'" />
-    <None Include="..\..\assets\x86\wintun.dll" CopyToOutputDirectory="PreserveNewest" Link="wintun.dll" Condition="'$(RuntimeIdentifier)' == 'win-x86'" />
-    <None Include="..\..\assets\sing-box.exe" CopyToOutputDirectory="PreserveNewest" Link="sing-box.exe" Condition="'$(RuntimeIdentifier)' != 'win-x86'" />
-    <None Include="..\..\assets\wintun.dll" CopyToOutputDirectory="PreserveNewest" Link="wintun.dll" Condition="'$(RuntimeIdentifier)' != 'win-x86'" />
+    <None Include="..\..\..\assets\x86\sing-box.exe" CopyToOutputDirectory="PreserveNewest" Link="sing-box.exe" Condition="'$(RuntimeIdentifier)' == 'win-x86'" />
+    <None Include="..\..\..\assets\x86\wintun.dll" CopyToOutputDirectory="PreserveNewest" Link="wintun.dll" Condition="'$(RuntimeIdentifier)' == 'win-x86'" />
+    <None Include="..\..\..\assets\sing-box.exe" CopyToOutputDirectory="PreserveNewest" Link="sing-box.exe" Condition="'$(RuntimeIdentifier)' != 'win-x86'" />
+    <None Include="..\..\..\assets\wintun.dll" CopyToOutputDirectory="PreserveNewest" Link="wintun.dll" Condition="'$(RuntimeIdentifier)' != 'win-x86'" />
   </ItemGroup>
 </Project>

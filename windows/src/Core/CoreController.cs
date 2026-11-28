@@ -511,7 +511,7 @@ public sealed class CoreController : IDisposable
     {
         var local = Path.Combine(AppContext.BaseDirectory, "sing-box.exe");
         if (File.Exists(local)) return local;
-        var assets = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "assets", "sing-box.exe");
+        var assets = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "assets", "sing-box.exe");
         if (File.Exists(assets)) return assets;
         return "sing-box.exe";
     }
