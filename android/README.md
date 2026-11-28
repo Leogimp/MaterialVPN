@@ -66,8 +66,9 @@ Add these **Actions repository secrets** in GitHub under **Settings → Secrets 
 | --- | --- |
 | `ANDROID_KEYSTORE_BASE64` | Base64-encoded contents of `material-vpn-release.jks` |
 | `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
-| `ANDROID_KEYSTORE_ALIAS` | Signing key alias, for example `material-vpn` |
 | `ANDROID_KEY_PASSWORD` | Signing key password |
+
+The workflow uses the single private-key entry in the keystore automatically; no alias secret is required.
 
 To base64-encode the keystore in PowerShell:
 

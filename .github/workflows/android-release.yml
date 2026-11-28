@@ -38,13 +38,11 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           required_secrets=(
             ANDROID_KEYSTORE_BASE64
             ANDROID_KEYSTORE_PASSWORD
-            ANDROID_KEYSTORE_ALIAS
             ANDROID_KEY_PASSWORD
           )
           for secret in "${required_secrets[@]}"; do
@@ -75,7 +73,6 @@ jobs:
       - name: Sign release APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           version="${GITHUB_REF_NAME#android-v}"
@@ -89,7 +86,6 @@ jobs:
           "$build_tools/zipalign" -f -p 4 "$unsigned_apk" "$aligned_apk"
           "$build_tools/apksigner" sign \
             --ks "$keystore" \
-            --ks-key-alias "$ANDROID_KEYSTORE_ALIAS" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
             --key-pass env:ANDROID_KEY_PASSWORD \
             --out "$signed_apk" \
