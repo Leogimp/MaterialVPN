@@ -11,9 +11,9 @@ Native Kotlin/Jetpack Compose port of the Windows Material VPN client. The migra
 | Phase 2: tunnel vertical slice | Not started |
 | Phase 3: storage, subscriptions and imports | Not started |
 | Phase 4: UI and feature parity | Foundation theme/status screen only |
-| Phase 5: hardening and release | Not started |
+| Phase 5: hardening and release | CI signing and release automation added; release hardening pending |
 
-The debug APK is intentionally a foundation build. It does **not** declare or start a `VpnService`, route traffic, or connect to a VPN.
+The current debug and release APKs are foundation builds. They do **not** declare or start a `VpnService`, route traffic, or connect to a VPN.
 
 ## Decisions recorded for Phase 1
 
@@ -29,7 +29,7 @@ The debug APK is intentionally a foundation build. It does **not** declare or st
 
 1. Obtain a pinned libbox 1.15+ AAR or approve a reproducible source build.
 2. Run the Phase 0 traffic/DNS/socket-protection/shutdown/handoff tests on a physical Android device.
-3. Choose distribution (Google Play, direct APK, or both).
+3. Decide whether to add Google Play distribution alongside direct APK releases.
 4. Resolve the application license and GPL-3.0 corresponding-source obligations before distributing a libbox-linked build.
 
 ## Build
@@ -48,7 +48,43 @@ From this directory:
 .\gradlew.bat :app:assembleDebug :app:lintDebug
 ```
 
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. An unsigned release APK can be assembled with `.\gradlew.bat :app:assembleRelease`.
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. An unsigned release APK can be assembled with `.\gradlew.bat :app:assembleRelease`; CI signs it before publishing.
+
+## GitHub releases
+
+The release workflow publishes a signed, optimized APK and its SHA-256 checksum when an `android-vX.Y.Z` tag points to a commit on the `android` branch. The tag version must match `versionName` in `app/build.gradle.kts`. Prerelease tags such as `android-v0.1.0-beta.1` are published as prereleases.
+
+Before the first release, create an Android signing keystore and back it up securely:
+
+```powershell
+keytool -genkeypair -v -keystore material-vpn-release.jks -alias material-vpn -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Add these **Actions repository secrets** in GitHub under **Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Base64-encoded contents of `material-vpn-release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `ANDROID_KEYSTORE_ALIAS` | Signing key alias, for example `material-vpn` |
+| `ANDROID_KEY_PASSWORD` | Signing key password |
+
+To base64-encode the keystore in PowerShell:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path "material-vpn-release.jks")))
+```
+
+Never commit the keystore or its passwords. Keep the same signing key for future updates; changing it prevents Android from installing an update over an existing app.
+
+After updating `versionName` and `versionCode`, create and push the release tag:
+
+```powershell
+git tag android-v0.1.0
+git push origin android-v0.1.0
+```
+
+The workflow rejects unsigned publication when a secret is missing. Re-running it updates the APK assets on an existing GitHub Release.
 
 ## Verification
 
@@ -59,8 +95,9 @@ The following checks pass locally:
 - `:app:assembleDebug`
 - `:app:lintDebug`
 - `:app:assembleRelease`
+- `:app:lintRelease`
 
-The GitHub Actions workflow runs formatting, domain tests, debug APK assembly and lint.
+The GitHub Actions CI workflow runs formatting, domain tests, debug APK assembly and lint. Tagged Android releases additionally build and lint the release variant, then sign and verify the APK before publishing it to GitHub Releases.
 
 ## Module roadmap
 
