@@ -1,0 +1,292 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Check formatting
+        working-directory: android
+        run: bash ./gradlew --no-daemon spotlessCheck
+
+      - name: Run domain and tunnel tests
+        working-directory: android
+        run: bash ./gradlew --no-daemon :core:domain:test :core:tunnel:test
+
+      - name: Build debug APK and run lint
+        working-directory: android
+        run: bash ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: material-vpn-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  android-libbox-verify:
+    name: Android libbox verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Go 1.26
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.11"
+
+      # Hosted runners ship a preinstalled Android SDK; only the libbox build
+      # inputs (API 24 platform, build tools) are missing. sdkmanager is not
+      # on PATH by default — it lives under $ANDROID_HOME/cmdline-tools.
+      - name: Install Android platform and build tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-24" "build-tools;34.0.0"
+
+      - name: Set up Android NDK 27.1.12297006
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27b
+          add-to-path: false
+
+      - name: Verify libbox AAR content
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: bash android/tools/build-libbox.sh --verify
+
+  windows:
+    name: Windows build
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build and test
+        run: dotnet test windows/VpnClient.sln -c Release
+
+  # Tagged android-vX.Y.Z pushes assemble the distributables for BOTH
+  # platforms and publish them together as one GitHub release: three signed
+  # APKs and the Windows client zip.
+  release-android:
+    name: Release (Android)
+    if: startsWith(github.ref, 'refs/tags/android-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Verify release tag
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^android-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Use an Android release tag such as android-v0.1.0."
+            exit 1
+          fi
+
+          git fetch --no-tags origin +refs/heads/android:refs/remotes/origin/android
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/android; then
+            echo "::error::The release tag must point to a commit on the android branch."
+            exit 1
+          fi
+
+      - name: Verify signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          required_secrets=(
+            ANDROID_KEYSTORE_BASE64
+            ANDROID_KEYSTORE_PASSWORD
+            ANDROID_KEY_PASSWORD
+          )
+          for secret in "${required_secrets[@]}"; do
+            if [[ -z "${!secret}" ]]; then
+              echo "::error::Missing required Actions secret: $secret"
+              exit 1
+            fi
+          done
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build release APKs
+        working-directory: android
+        run: bash ./gradlew --no-daemon spotlessCheck :core:domain:test :app:assembleRelease :app:lintRelease -PabiSplits
+
+      - name: Decode release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/material-vpn-release.jks"
+
+      - name: Sign release APKs
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          version="${GITHUB_REF_NAME#android-v}"
+          build_tools="$ANDROID_HOME/build-tools/36.0.0"
+          keystore="$RUNNER_TEMP/material-vpn-release.jks"
+
+          mkdir -p dist
+          for unsigned_apk in android/app/build/outputs/apk/release/*-release-unsigned.apk; do
+            # app-universal / app-arm64-v8a / app-armeabi-v7a
+            base="$(basename "$unsigned_apk" -release-unsigned.apk)"
+            variant="${base#app-}"
+            aligned_apk="$RUNNER_TEMP/${base}-aligned.apk"
+            signed_apk="dist/material-vpn-${version}-${variant}-release.apk"
+
+            "$build_tools/zipalign" -f -p 4 "$unsigned_apk" "$aligned_apk"
+            "$build_tools/apksigner" sign \
+              --ks "$keystore" \
+              --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+              --key-pass env:ANDROID_KEY_PASSWORD \
+              --out "$signed_apk" \
+              "$aligned_apk"
+
+            "$build_tools/apksigner" verify --print-certs "$signed_apk"
+            "$build_tools/zipalign" -c -p 4 "$signed_apk"
+
+            apk_version="$("$build_tools/aapt" dump badging "$signed_apk" | sed -n "s/^package: .* versionName='\([^']*\)'.*$/\1/p")"
+            if [[ "$apk_version" != "$version" ]]; then
+              echo "::error::Tag version '$version' does not match APK versionName '$apk_version'. Update android/app/build.gradle.kts before tagging."
+              exit 1
+            fi
+          done
+
+          (
+            cd dist
+            for apk in *.apk; do
+              sha256sum "$apk" > "$apk.sha256"
+            done
+          )
+
+      - name: Remove release keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/material-vpn-release.jks"
+
+      - name: Upload signed APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-apks
+          path: dist/*
+          if-no-files-found: error
+
+  release-windows:
+    name: Release (Windows)
+    if: startsWith(github.ref, 'refs/tags/android-v')
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish Windows client (win-x64, self-contained)
+        run: dotnet publish windows/src/UI/MaterialVpn.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
+
+      - name: Zip published client
+        run: |
+          $version = "${{ github.ref_name }}" -replace '^android-v', ''
+          Compress-Archive -Path "publish\*" -DestinationPath "material-vpn-$version-win-x64.zip"
+          $hash = (Get-FileHash "material-vpn-$version-win-x64.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  material-vpn-$version-win-x64.zip" | Out-File -Encoding ascii "material-vpn-$version-win-x64.zip.sha256"
+
+      - name: Upload Windows zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-windows-zip
+          path: |
+            material-vpn-*-win-x64.zip
+            material-vpn-*-win-x64.zip.sha256
+          if-no-files-found: error
+
+  release-publish:
+    name: Release (publish)
+    if: startsWith(github.ref, 'refs/tags/android-v')
+    needs: [release-android, release-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download signed APKs
+        uses: actions/download-artifact@v7
+        with:
+          name: release-apks
+          path: dist
+
+      - name: Download Windows zip
+        uses: actions/download-artifact@v7
+        with:
+          name: release-windows-zip
+          path: dist
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#android-v}"
+          assets=(dist/*)
+
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            prerelease_args=()
+            if [[ "$version" == *-* ]]; then
+              prerelease_args+=(--prerelease)
+            fi
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+              --verify-tag \
+              --title "Material VPN $version" \
+              --notes "Android: install the signed APK matching your device — arm64-v8a for modern phones, armeabi-v7a for older 32-bit devices, universal if unsure. Windows: unzip material-vpn-*-win-x64.zip and run MaterialVpn.exe. Verify downloads against the accompanying SHA-256 checksums. If an older build is already installed, uninstall it first — installs are rejected when signatures differ." \
+              "${prerelease_args[@]}" \
+              --repo "$GITHUB_REPOSITORY"
+          fi
