@@ -6,9 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
-fun StatsRoute(
-    viewModel: StatsViewModel = viewModel(),
-) {
+fun StatsRoute(viewModel: StatsViewModel = viewModel()) {
     val state by viewModel.state.collectAsState()
     StatsScreen(
         state = state,

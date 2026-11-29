@@ -16,7 +16,9 @@ data class HomeUiState(
 
 sealed interface HomeEvent {
     data object ToggleTunnel : HomeEvent
+
     data object OpenConfigs : HomeEvent
+
     data object DismissMessage : HomeEvent
 }
 

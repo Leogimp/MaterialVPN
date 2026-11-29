@@ -4,6 +4,7 @@ import android.app.Activity
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.ImageAnalysis
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +30,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.camera.core.ImageAnalysis
 import androidx.compose.ui.unit.dp
 import com.materialvpn.R
 
@@ -49,17 +49,19 @@ fun QrScannerScreen(
         onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        val permanentlyDenied = !granted &&
-            activity?.shouldShowRequestPermissionRationale(android.Manifest.permission.CAMERA) == false &&
-            uiState.permissionState == QrPermissionState.Denied
-        onEvent(QrScannerEvent.PermissionResult(granted))
-        if (!granted && permanentlyDenied) {
-            onEvent(QrScannerEvent.PermissionResult(false))
+    val permissionLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            val permanentlyDenied =
+                !granted &&
+                    activity?.shouldShowRequestPermissionRationale(android.Manifest.permission.CAMERA) == false &&
+                    uiState.permissionState == QrPermissionState.Denied
+            onEvent(QrScannerEvent.PermissionResult(granted))
+            if (!granted && permanentlyDenied) {
+                onEvent(QrScannerEvent.PermissionResult(false))
+            }
         }
-    }
 
     // Auto-request once when state is Unknown.
     var requested by remember { mutableStateOf(false) }
@@ -82,10 +84,11 @@ fun QrScannerScreen(
                     if (uiState.torchAvailable) {
                         IconButton(
                             onClick = { onEvent(QrScannerEvent.ToggleTorch) },
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(16.dp)
-                                .semantics { contentDescription = context.getString(R.string.qr_toggle_torch) },
+                            modifier =
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(16.dp)
+                                    .semantics { contentDescription = context.getString(R.string.qr_toggle_torch) },
                         ) {
                             Icon(Icons.Filled.FlashlightOn, contentDescription = null)
                         }
@@ -93,9 +96,10 @@ fun QrScannerScreen(
                 } else {
                     // Rationale before prompt.
                     Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -129,26 +133,33 @@ fun QrScannerScreen(
 
         IconButton(
             onClick = { onEvent(QrScannerEvent.Cancel) },
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(16.dp)
-                .semantics { contentDescription = context.getString(R.string.qr_close) },
+            modifier =
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(16.dp)
+                    .semantics { contentDescription = context.getString(R.string.qr_close) },
         ) {
             Icon(Icons.Filled.Close, contentDescription = null)
         }
 
         uiState.message?.let { msg ->
             Text(
-                text = when (msg.key) {
-                    QrScreenMessageKey.InvalidCode -> stringResource(R.string.qr_invalid_code)
-                    QrScreenMessageKey.ScanSuccess -> stringResource(R.string.qr_scan_success)
-                    else -> ""
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(24.dp),
-                color = if (msg.tone == ScreenMessageTone.ERROR) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurface,
+                text =
+                    when (msg.key) {
+                        QrScreenMessageKey.InvalidCode -> stringResource(R.string.qr_invalid_code)
+                        QrScreenMessageKey.ScanSuccess -> stringResource(R.string.qr_scan_success)
+                        else -> ""
+                    },
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(24.dp),
+                color =
+                    if (msg.tone == ScreenMessageTone.ERROR) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
             )
         }
     }
@@ -161,15 +172,19 @@ private fun PermissionDeniedContent(
     onRequestPermission: () -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            if (permanent) stringResource(R.string.qr_permission_permanently_denied)
-            else stringResource(R.string.qr_permission_denied),
+            if (permanent) {
+                stringResource(R.string.qr_permission_permanently_denied)
+            } else {
+                stringResource(R.string.qr_permission_denied)
+            },
         )
         if (permanent) {
             Button(onClick = onOpenSettings, modifier = Modifier.padding(top = 16.dp)) {

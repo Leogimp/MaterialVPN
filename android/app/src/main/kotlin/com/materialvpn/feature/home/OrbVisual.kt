@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -44,11 +43,12 @@ fun OrbVisual(
     val tertiary = MaterialTheme.colorScheme.tertiary
 
     Canvas(
-        modifier = modifier
-            .size(220.dp)
-            .aspectRatio(1f)
-            .semantics { this.contentDescription = contentDescription }
-            .clickable(enabled = tunnelState != TunnelState.STOPPING, onClick = onClick),
+        modifier =
+            modifier
+                .size(220.dp)
+                .aspectRatio(1f)
+                .semantics { this.contentDescription = contentDescription }
+                .clickable(enabled = tunnelState != TunnelState.STOPPING, onClick = onClick),
     ) {
         val center = this.center
         val radius = size.minDimension / 2.4f
@@ -64,11 +64,12 @@ fun OrbVisual(
         path.close()
         drawPath(
             path = path,
-            brush = Brush.radialGradient(
-                colors = listOf(primary, tertiary),
-                center = center,
-                radius = radius * 1.4f,
-            ),
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(primary, tertiary),
+                    center = center,
+                    radius = radius * 1.4f,
+                ),
         )
         drawPath(
             path = path,

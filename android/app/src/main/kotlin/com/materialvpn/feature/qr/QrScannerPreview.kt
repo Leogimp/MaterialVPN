@@ -1,8 +1,8 @@
 package com.materialvpn.feature.qr
 
 import android.view.ViewGroup
-import androidx.camera.core.CameraSelector
 import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -35,31 +35,36 @@ fun QrScannerPreview(
     var camera by remember { mutableStateOf<Camera?>(null) }
 
     DisposableEffect(Unit) {
-        val listener = Runnable {
-            val cameraProvider = cameraProviderFuture.get()
-            val preview = Preview.Builder().build().also {
-                it.surfaceProvider = previewView.surfaceProvider
-            }
-            val imageAnalysis = ImageAnalysis.Builder()
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                .build()
-                .also { it.setAnalyzer(cameraExecutor, analyzer) }
+        val listener =
+            Runnable {
+                val cameraProvider = cameraProviderFuture.get()
+                val preview =
+                    Preview.Builder().build().also {
+                        it.surfaceProvider = previewView.surfaceProvider
+                    }
+                val imageAnalysis =
+                    ImageAnalysis
+                        .Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build()
+                        .also { it.setAnalyzer(cameraExecutor, analyzer) }
 
-            try {
-                cameraProvider.unbindAll()
-                val bound = cameraProvider.bindToLifecycle(
-                    lifecycleOwner,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
-                    preview,
-                    imageAnalysis,
-                )
-                camera = bound
-                onTorchAvailable(bound.cameraInfo.hasFlashUnit())
-                bound.cameraControl.enableTorch(torchEnabled)
-            } catch (_: Exception) {
-                onTorchAvailable(false)
+                try {
+                    cameraProvider.unbindAll()
+                    val bound =
+                        cameraProvider.bindToLifecycle(
+                            lifecycleOwner,
+                            CameraSelector.DEFAULT_BACK_CAMERA,
+                            preview,
+                            imageAnalysis,
+                        )
+                    camera = bound
+                    onTorchAvailable(bound.cameraInfo.hasFlashUnit())
+                    bound.cameraControl.enableTorch(torchEnabled)
+                } catch (_: Exception) {
+                    onTorchAvailable(false)
+                }
             }
-        }
         cameraProviderFuture.addListener(listener, ContextCompat.getMainExecutor(context))
 
         onDispose {
@@ -80,10 +85,11 @@ fun QrScannerPreview(
     AndroidView(
         factory = {
             previewView.apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
+                layoutParams =
+                    ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
                 scaleType = PreviewView.ScaleType.FILL_CENTER
             }
         },

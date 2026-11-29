@@ -6,10 +6,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,12 +23,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -50,15 +46,17 @@ fun AddConfigScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        uri?.let { onEvent(AddConfigEvent.DocumentSelected(it)) }
-    }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            uri?.let { onEvent(AddConfigEvent.DocumentSelected(it)) }
+        }
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         VpnScreenHeader(title = stringResource(R.string.add_config_title))
@@ -88,23 +86,32 @@ fun AddConfigScreen(
             placeholder = { Text(stringResource(R.string.add_config_input_hint)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = false,
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                capitalization = KeyboardCapitalization.None,
-                keyboardType = KeyboardType.Uri,
-                imeAction = ImeAction.Done,
-            ),
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                onDone = {
-                    if (state.canAdd) onEvent(AddConfigEvent.ConfirmAdd)
-                },
-            ),
+            keyboardOptions =
+                androidx.compose.foundation.text.KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Done,
+                ),
+            keyboardActions =
+                androidx.compose.foundation.text.KeyboardActions(
+                    onDone = {
+                        if (state.canAdd) onEvent(AddConfigEvent.ConfirmAdd)
+                    },
+                ),
         )
 
         state.message?.let { msg ->
             val text = messageText(msg)
             Text(
                 text = text,
-                color = if (msg.tone == ScreenMessageTone.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                color =
+                    if (msg.tone ==
+                        ScreenMessageTone.ERROR
+                    ) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
@@ -125,17 +132,18 @@ fun AddConfigScreen(
 
 @Composable
 private fun messageText(message: ScreenMessage): String {
-    val resId = when (message.key as? AddConfigMessageKey) {
-        AddConfigMessageKey.READ_TOO_LARGE -> R.string.add_config_read_too_large
-        AddConfigMessageKey.READ_UNREADABLE -> R.string.add_config_read_unreadable
-        AddConfigMessageKey.CLIPBOARD_UNAVAILABLE -> R.string.add_config_clipboard_unavailable
-        AddConfigMessageKey.INVALID_PROFILE_LINK -> R.string.add_config_invalid_profile_link
-        AddConfigMessageKey.INVALID_SUBSCRIPTION_URL -> R.string.add_config_invalid_subscription_url
-        AddConfigMessageKey.DUPLICATE -> R.string.add_config_duplicate
-        AddConfigMessageKey.QR_IMPORTED -> R.string.add_config_qr_imported
-        AddConfigMessageKey.IMPORT_SUCCESS -> R.string.add_config_import_success
-        null -> R.string.add_config_input_hint
-    }
+    val resId =
+        when (message.key as? AddConfigMessageKey) {
+            AddConfigMessageKey.READ_TOO_LARGE -> R.string.add_config_read_too_large
+            AddConfigMessageKey.READ_UNREADABLE -> R.string.add_config_read_unreadable
+            AddConfigMessageKey.CLIPBOARD_UNAVAILABLE -> R.string.add_config_clipboard_unavailable
+            AddConfigMessageKey.INVALID_PROFILE_LINK -> R.string.add_config_invalid_profile_link
+            AddConfigMessageKey.INVALID_SUBSCRIPTION_URL -> R.string.add_config_invalid_subscription_url
+            AddConfigMessageKey.DUPLICATE -> R.string.add_config_duplicate
+            AddConfigMessageKey.QR_IMPORTED -> R.string.add_config_qr_imported
+            AddConfigMessageKey.IMPORT_SUCCESS -> R.string.add_config_import_success
+            null -> R.string.add_config_input_hint
+        }
     return stringResource(resId)
 }
 

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -17,7 +16,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,19 +26,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import com.materialvpn.R
-import com.materialvpn.core.domain.model.ConfigGroup
-import com.materialvpn.core.domain.model.ConfigGroupId
-import com.materialvpn.core.domain.model.ProfileId
 import com.materialvpn.core.domain.model.StoredProfile
 import com.materialvpn.ui.components.ProfileTile
 import com.materialvpn.ui.components.StatePlaceholder
-import com.materialvpn.ui.components.VpnScreenHeader
 import com.materialvpn.ui.theme.Dimens
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,12 +60,15 @@ fun ConfigsScreen(
         },
     ) { padding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding),
         ) {
             if (state.groups.isNotEmpty()) {
-                TabRow(selectedTabIndex = state.groups.indexOfFirst { it.id == state.selectedGroupId }.coerceAtLeast(0)) {
+                TabRow(
+                    selectedTabIndex = state.groups.indexOfFirst { it.id == state.selectedGroupId }.coerceAtLeast(0),
+                ) {
                     state.groups.forEach { group ->
                         Tab(
                             selected = group.id == state.selectedGroupId,
@@ -87,7 +82,14 @@ fun ConfigsScreen(
             state.message?.let { msg ->
                 Text(
                     text = messageText(msg),
-                    color = if (msg.tone == ScreenMessageTone.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    color =
+                        if (msg.tone ==
+                            ScreenMessageTone.ERROR
+                        ) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                     modifier = Modifier.padding(Dimens.ScreenHorizontalPadding),
                 )
             }
@@ -103,16 +105,18 @@ fun ConfigsScreen(
                     )
                 }
                 else -> {
-                    val selectedGroup = state.groups.firstOrNull { it.id == state.selectedGroupId } ?: state.groups.first()
+                    val selectedGroup =
+                        state.groups.firstOrNull { it.id == state.selectedGroupId } ?: state.groups.first()
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(Dimens.CardGap),
                     ) {
                         item {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(Dimens.ScreenHorizontalPadding),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(Dimens.ScreenHorizontalPadding),
                                 horizontalArrangement = Arrangement.spacedBy(Dimens.InlineGap),
                             ) {
                                 AssistChip(
@@ -173,17 +177,25 @@ fun ConfigsScreen(
 }
 
 @Composable
-private fun messageText(msg: ScreenMessage): String = when (msg.key) {
-    ScreenMessageKey.REFRESH_PARTIAL_FAILURE -> stringResource(R.string.configs_refresh_partial_failure, msg.args.firstOrNull() ?: "0")
-    ScreenMessageKey.DELETE_REJECTED_TUNNEL_ACTIVE -> stringResource(R.string.configs_delete_rejected_tunnel_active)
-    ScreenMessageKey.DELETE_FAILED -> stringResource(R.string.common_retry)
-    ScreenMessageKey.PING_TIMEOUT -> stringResource(R.string.configs_latency_timeout)
-    ScreenMessageKey.LOAD_FAILED -> stringResource(R.string.configs_failed)
-    ScreenMessageKey.CONNECT_FAILED -> stringResource(R.string.common_not_available)
-}
+private fun messageText(msg: ScreenMessage): String =
+    when (msg.key) {
+        ScreenMessageKey.REFRESH_PARTIAL_FAILURE ->
+            stringResource(
+                R.string.configs_refresh_partial_failure,
+                msg.args.firstOrNull() ?: "0",
+            )
+        ScreenMessageKey.DELETE_REJECTED_TUNNEL_ACTIVE -> stringResource(R.string.configs_delete_rejected_tunnel_active)
+        ScreenMessageKey.DELETE_FAILED -> stringResource(R.string.common_retry)
+        ScreenMessageKey.PING_TIMEOUT -> stringResource(R.string.configs_latency_timeout)
+        ScreenMessageKey.LOAD_FAILED -> stringResource(R.string.configs_failed)
+        ScreenMessageKey.CONNECT_FAILED -> stringResource(R.string.common_not_available)
+    }
 
 @Composable
-private fun latencyText(profile: StoredProfile, state: ConfigsUiState): String {
+private fun latencyText(
+    profile: StoredProfile,
+    state: ConfigsUiState,
+): String {
     if (profile.id in state.pingingProfileIds) return stringResourceFallback("…")
     val latency = profile.latencyMs
     return when {

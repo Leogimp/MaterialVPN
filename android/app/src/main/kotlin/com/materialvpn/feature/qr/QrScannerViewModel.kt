@@ -1,10 +1,9 @@
 package com.materialvpn.feature.qr
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.materialvpn.core.domain.util.ImportInputParser
-import com.materialvpn.core.domain.model.ImportTextMode
 import com.materialvpn.core.domain.model.ImportRequest
+import com.materialvpn.core.domain.model.ImportTextMode
+import com.materialvpn.core.domain.util.ImportInputParser
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -14,7 +13,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 class QrScannerViewModel : ViewModel() {
-
     private val _uiState = MutableStateFlow(QrScannerUiState())
     val uiState: StateFlow<QrScannerUiState> = _uiState.asStateFlow()
 
@@ -28,14 +26,27 @@ class QrScannerViewModel : ViewModel() {
             is QrScannerEvent.PermissionResult -> {
                 _uiState.update {
                     it.copy(
-                        permissionState = if (event.granted) QrPermissionState.Granted else {
-                            if (it.permissionState == QrPermissionState.PermanentlyDenied) QrPermissionState.PermanentlyDenied
-                            else QrPermissionState.Denied
-                        },
-                        message = if (event.granted) null else ScreenMessage(
-                            QrScreenMessageKey.CameraPermissionDenied,
-                            ScreenMessageTone.ERROR,
-                        ),
+                        permissionState =
+                            if (event.granted) {
+                                QrPermissionState.Granted
+                            } else {
+                                if (it.permissionState ==
+                                    QrPermissionState.PermanentlyDenied
+                                ) {
+                                    QrPermissionState.PermanentlyDenied
+                                } else {
+                                    QrPermissionState.Denied
+                                }
+                            },
+                        message =
+                            if (event.granted) {
+                                null
+                            } else {
+                                ScreenMessage(
+                                    QrScreenMessageKey.CameraPermissionDenied,
+                                    ScreenMessageTone.ERROR,
+                                )
+                            },
                     )
                 }
             }

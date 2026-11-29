@@ -6,14 +6,13 @@ import com.materialvpn.core.domain.model.AppSettings
 import com.materialvpn.core.domain.repository.ConfigDataState
 import com.materialvpn.core.domain.repository.ConfigRepository
 import com.materialvpn.core.domain.repository.SettingsRepository
-import com.materialvpn.core.domain.util.selectedProfile
 import com.materialvpn.core.domain.tunnel.ElapsedTimeClock
 import com.materialvpn.core.domain.tunnel.TunnelController
-import com.materialvpn.core.domain.tunnel.TunnelMode
 import com.materialvpn.core.domain.tunnel.TunnelSession
 import com.materialvpn.core.domain.tunnel.TunnelState
 import com.materialvpn.core.domain.tunnel.TunnelStatsSource
 import com.materialvpn.core.domain.tunnel.TunnelStatsStatus
+import com.materialvpn.core.domain.util.selectedProfile
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +31,6 @@ class HomeViewModel(
     private val tunnelStatsSource: TunnelStatsSource,
     private val clock: ElapsedTimeClock? = null,
 ) : ViewModel() {
-
     private val _state = MutableStateFlow(HomeUiState(tunnelMode = tunnelController.mode))
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
     val uiState: StateFlow<HomeUiState> = state
@@ -55,12 +53,13 @@ class HomeViewModel(
                 val selected = (dataState as? ConfigDataState.Ready)?.library?.selectedProfile()
                 val profileName = selected?.profile?.name ?: selected?.profile?.host
                 val latency = selected?.latencyMs
-                _state.value = _state.value.copy(
-                    tunnelState = tunnelState,
-                    tunnelMode = tunnelController.mode,
-                    currentProfileName = profileName,
-                    latencyMs = latency,
-                )
+                _state.value =
+                    _state.value.copy(
+                        tunnelState = tunnelState,
+                        tunnelMode = tunnelController.mode,
+                        currentProfileName = profileName,
+                        latencyMs = latency,
+                    )
                 observeStats(session)
             }
         }
@@ -70,24 +69,27 @@ class HomeViewModel(
         statsJob?.cancel()
         currentSession = session
         if (session == null) {
-            _state.value = _state.value.copy(
-                downloadMbps = 0.0,
-                uploadMbps = 0.0,
-                statsAvailable = false,
-            )
+            _state.value =
+                _state.value.copy(
+                    downloadMbps = 0.0,
+                    uploadMbps = 0.0,
+                    statsAvailable = false,
+                )
             return
         }
-        statsJob = viewModelScope.launch {
-            tunnelStatsSource.observe(tunnelController.session).collectLatest { snapshot ->
-                if (snapshot.sessionId != session.sessionId && snapshot.sessionId != null) return@collectLatest
-                val available = snapshot.status == TunnelStatsStatus.AVAILABLE
-                _state.value = _state.value.copy(
-                    downloadMbps = if (available) _state.value.downloadMbps else 0.0,
-                    uploadMbps = if (available) _state.value.uploadMbps else 0.0,
-                    statsAvailable = available,
-                )
+        statsJob =
+            viewModelScope.launch {
+                tunnelStatsSource.observe(tunnelController.session).collectLatest { snapshot ->
+                    if (snapshot.sessionId != session.sessionId && snapshot.sessionId != null) return@collectLatest
+                    val available = snapshot.status == TunnelStatsStatus.AVAILABLE
+                    _state.value =
+                        _state.value.copy(
+                            downloadMbps = if (available) _state.value.downloadMbps else 0.0,
+                            uploadMbps = if (available) _state.value.uploadMbps else 0.0,
+                            statsAvailable = available,
+                        )
+                }
             }
-        }
     }
 
     fun onEvent(event: HomeEvent) {
@@ -113,18 +115,20 @@ class HomeViewModel(
                 val library = (dataState as? ConfigDataState.Ready)?.library
                 val selected = library?.selectedProfile()
                 if (selected == null) {
-                    _state.value = _state.value.copy(
-                        message = ScreenMessage(HomeScreenMessageKey.NO_SELECTION, ScreenMessageTone.INFO),
-                    )
+                    _state.value =
+                        _state.value.copy(
+                            message = ScreenMessage(HomeScreenMessageKey.NO_SELECTION, ScreenMessageTone.INFO),
+                        )
                     _events.tryEmit(HomeEvent.OpenConfigs)
                     return@launch
                 }
                 val settings = currentSettings()
                 val result = tunnelController.start(selected.profile, settings)
                 if (result is com.materialvpn.core.domain.tunnel.TunnelStartResult.Failed) {
-                    _state.value = _state.value.copy(
-                        message = ScreenMessage(HomeScreenMessageKey.TOGGLE_FAILED, ScreenMessageTone.ERROR),
-                    )
+                    _state.value =
+                        _state.value.copy(
+                            message = ScreenMessage(HomeScreenMessageKey.TOGGLE_FAILED, ScreenMessageTone.ERROR),
+                        )
                 }
             }
         }

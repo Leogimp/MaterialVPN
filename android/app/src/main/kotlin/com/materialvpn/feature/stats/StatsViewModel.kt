@@ -104,46 +104,50 @@ class StatsViewModel(
             tunnelController.session.collect { session ->
                 if (session == null) {
                     previousSnapshot = null
-                    _state.value = _state.value.copy(
-                        sessionDurationSeconds = 0,
-                        downloadedBytes = 0,
-                        uploadedBytes = 0,
-                        downloadMbps = 0.0,
-                        uploadMbps = 0.0,
-                        statsStatus = TunnelStatsStatus.IDLE,
-                        currentProfileName = null,
-                        latencyMs = null,
-                    )
+                    _state.value =
+                        _state.value.copy(
+                            sessionDurationSeconds = 0,
+                            downloadedBytes = 0,
+                            uploadedBytes = 0,
+                            downloadMbps = 0.0,
+                            uploadMbps = 0.0,
+                            statsStatus = TunnelStatsStatus.IDLE,
+                            currentProfileName = null,
+                            latencyMs = null,
+                        )
                 } else {
                     refreshProfileInfo(session)
                 }
             }
         }
 
-        statsJob = viewModelScope.launch {
-            statsSource.observe(tunnelController.session).collect { snapshot ->
-                val rates = StatsCalculator.speeds(previousSnapshot, snapshot)
-                previousSnapshot = snapshot
-                val reset = snapshot.sessionId == null || snapshot.status == TunnelStatsStatus.IDLE
-                _state.value = _state.value.copy(
-                    downloadedBytes = if (reset) 0L else snapshot.downloadedBytes,
-                    uploadedBytes = if (reset) 0L else snapshot.uploadedBytes,
-                    downloadMbps = if (reset) 0.0 else rates.downloadMbps,
-                    uploadMbps = if (reset) 0.0 else rates.uploadMbps,
-                    statsStatus = snapshot.status,
-                    statsSource = snapshot.source,
-                )
-                refreshProfileInfo(tunnelController.session.value)
-                updateDuration()
+        statsJob =
+            viewModelScope.launch {
+                statsSource.observe(tunnelController.session).collect { snapshot ->
+                    val rates = StatsCalculator.speeds(previousSnapshot, snapshot)
+                    previousSnapshot = snapshot
+                    val reset = snapshot.sessionId == null || snapshot.status == TunnelStatsStatus.IDLE
+                    _state.value =
+                        _state.value.copy(
+                            downloadedBytes = if (reset) 0L else snapshot.downloadedBytes,
+                            uploadedBytes = if (reset) 0L else snapshot.uploadedBytes,
+                            downloadMbps = if (reset) 0.0 else rates.downloadMbps,
+                            uploadMbps = if (reset) 0.0 else rates.uploadMbps,
+                            statsStatus = snapshot.status,
+                            statsSource = snapshot.source,
+                        )
+                    refreshProfileInfo(tunnelController.session.value)
+                    updateDuration()
+                }
             }
-        }
 
-        tickerJob = viewModelScope.launch {
-            while (isActive) {
-                updateDuration()
-                delay(1000)
+        tickerJob =
+            viewModelScope.launch {
+                while (isActive) {
+                    updateDuration()
+                    delay(1000)
+                }
             }
-        }
     }
 
     fun onEvent(event: StatsEvent) {
@@ -154,11 +158,12 @@ class StatsViewModel(
 
     private fun updateDuration() {
         val session = tunnelController.session.value
-        val seconds = if (session == null) {
-            0L
-        } else {
-            ((clock.elapsedRealtime() - session.startedAtElapsedRealtime) / 1000L).coerceAtLeast(0L)
-        }
+        val seconds =
+            if (session == null) {
+                0L
+            } else {
+                ((clock.elapsedRealtime() - session.startedAtElapsedRealtime) / 1000L).coerceAtLeast(0L)
+            }
         _state.value = _state.value.copy(sessionDurationSeconds = seconds)
     }
 
@@ -169,10 +174,11 @@ class StatsViewModel(
         }
         val library = (configRepository?.state?.value as? ConfigDataState.Ready)?.library
         val stored = library?.findProfile(session.profileId)
-        _state.value = _state.value.copy(
-            currentProfileName = stored?.profile?.name,
-            latencyMs = stored?.latencyMs,
-        )
+        _state.value =
+            _state.value.copy(
+                currentProfileName = stored?.profile?.name,
+                latencyMs = stored?.latencyMs,
+            )
     }
 
     override fun onCleared() {

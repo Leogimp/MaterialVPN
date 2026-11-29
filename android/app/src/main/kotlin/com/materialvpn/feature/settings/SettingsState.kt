@@ -1,0 +1,43 @@
+package com.materialvpn.feature.settings
+
+import com.materialvpn.core.domain.model.TunStack
+import com.materialvpn.core.domain.tunnel.TunnelMode
+
+data class SettingsUiState(
+    val mtuText: String = "",
+    val selectedStack: TunStack = TunStack.SYSTEM,
+    val mtuError: Boolean = false,
+    val isSaving: Boolean = false,
+    val appVersion: String = "",
+    val dataDirectory: String = "",
+    val tunnelMode: TunnelMode = TunnelMode.DEMO,
+    val message: ScreenMessage? = null,
+)
+
+sealed interface SettingsEvent {
+    data class MtuChanged(
+        val value: String,
+    ) : SettingsEvent
+
+    data class StackChanged(
+        val stack: TunStack,
+    ) : SettingsEvent
+
+    data object Save : SettingsEvent
+
+    data object DismissMessage : SettingsEvent
+}
+
+enum class ScreenMessageTone { INFO, ERROR }
+
+data class ScreenMessage(
+    val key: ScreenMessageKey,
+    val tone: ScreenMessageTone,
+    val args: List<String> = emptyList(),
+)
+
+enum class ScreenMessageKey {
+    SAVED,
+    SAVE_FAILED,
+    LOAD_FAILED,
+}

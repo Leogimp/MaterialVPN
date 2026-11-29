@@ -9,15 +9,16 @@ import com.materialvpn.core.domain.tunnel.TunnelState
 @Composable
 fun HomePreview() {
     HomeScreen(
-        state = HomeUiState(
-            tunnelState = TunnelState.DISCONNECTED,
-            tunnelMode = TunnelMode.DEMO,
-            currentProfileName = "Amsterdam · Primary",
-            latencyMs = 42,
-            downloadMbps = 12.3,
-            uploadMbps = 4.5,
-            statsAvailable = true,
-        ),
+        state =
+            HomeUiState(
+                tunnelState = TunnelState.DISCONNECTED,
+                tunnelMode = TunnelMode.DEMO,
+                currentProfileName = "Amsterdam · Primary",
+                latencyMs = 42,
+                downloadMbps = 12.3,
+                uploadMbps = 4.5,
+                statsAvailable = true,
+            ),
         onEvent = {},
     )
 }
@@ -26,15 +27,16 @@ fun HomePreview() {
 @Composable
 fun HomePreviewExpanded() {
     HomeScreen(
-        state = HomeUiState(
-            tunnelState = TunnelState.CONNECTED,
-            tunnelMode = TunnelMode.DEMO,
-            currentProfileName = "Amsterdam · Primary",
-            latencyMs = 42,
-            downloadMbps = 12.3,
-            uploadMbps = 4.5,
-            statsAvailable = true,
-        ),
+        state =
+            HomeUiState(
+                tunnelState = TunnelState.CONNECTED,
+                tunnelMode = TunnelMode.DEMO,
+                currentProfileName = "Amsterdam · Primary",
+                latencyMs = 42,
+                downloadMbps = 12.3,
+                uploadMbps = 4.5,
+                statsAvailable = true,
+            ),
         onEvent = {},
     )
 }

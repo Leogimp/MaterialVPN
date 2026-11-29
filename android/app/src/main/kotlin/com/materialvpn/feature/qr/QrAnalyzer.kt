@@ -13,13 +13,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class QrAnalyzer(
     private val onQrCodeScanned: (String) -> Unit,
-    private val barcodeScanner: BarcodeScanner = BarcodeScanning.getClient(
-        BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-            .build(),
-    ),
+    private val barcodeScanner: BarcodeScanner =
+        BarcodeScanning.getClient(
+            BarcodeScannerOptions
+                .Builder()
+                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                .build(),
+        ),
 ) : ImageAnalysis.Analyzer {
-
     private val scanned = AtomicBoolean(false)
 
     @androidx.camera.core.ExperimentalGetImage
@@ -34,15 +35,15 @@ class QrAnalyzer(
             return
         }
         val inputImage = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
-        barcodeScanner.process(inputImage)
+        barcodeScanner
+            .process(inputImage)
             .addOnSuccessListener { barcodes ->
                 if (scanned.get()) return@addOnSuccessListener
                 val value = barcodes.firstOrNull { it.format == Barcode.FORMAT_QR_CODE }?.rawValue
                 if (!value.isNullOrBlank() && scanned.compareAndSet(false, true)) {
                     onQrCodeScanned(value)
                 }
-            }
-            .addOnCompleteListener {
+            }.addOnCompleteListener {
                 imageProxy.close()
             }
     }

@@ -3,23 +3,23 @@ package com.materialvpn.feature.addconfig
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.materialvpn.core.domain.model.ImportFailure
 import com.materialvpn.core.domain.model.ImportRequest
+import com.materialvpn.core.domain.model.ImportTextMode
+import com.materialvpn.core.domain.repository.ConfigFailure
 import com.materialvpn.core.domain.repository.ConfigMutationResult
 import com.materialvpn.core.domain.usecase.ImportConfigUseCase
 import com.materialvpn.core.domain.util.ImportInputParser
-import com.materialvpn.core.domain.model.ImportTextMode
 import com.materialvpn.platform.ConfigImportResult
 import com.materialvpn.platform.ConfigImportSource
 import com.materialvpn.platform.ImportDocument
 import com.materialvpn.platform.ImportReadFailure
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -52,18 +52,32 @@ data class AddConfigUiState(
 )
 
 sealed interface AddConfigEvent {
-    data class InputChanged(val value: String) : AddConfigEvent
+    data class InputChanged(
+        val value: String,
+    ) : AddConfigEvent
+
     data object ScanQr : AddConfigEvent
-    data class DocumentSelected(val uri: android.net.Uri) : AddConfigEvent
+
+    data class DocumentSelected(
+        val uri: android.net.Uri,
+    ) : AddConfigEvent
+
     data object ImportClipboard : AddConfigEvent
+
     data object ConfirmAdd : AddConfigEvent
+
     data object Cancel : AddConfigEvent
+
     data object DismissMessage : AddConfigEvent
-    data class QrScanned(val value: String) : AddConfigEvent
+
+    data class QrScanned(
+        val value: String,
+    ) : AddConfigEvent
 }
 
 sealed interface AddConfigEffect {
     data object Close : AddConfigEffect
+
     data object OpenQrScanner : AddConfigEffect
 }
 
@@ -72,16 +86,16 @@ class AddConfigViewModel(
     private val importSource: ConfigImportSource,
     private val importConfigUseCase: ImportConfigUseCase,
 ) : ViewModel() {
-
     companion object {
         const val DRAFT_KEY = "add_config_input"
     }
 
-    private val _state = MutableStateFlow(
-        AddConfigUiState(
-            input = savedStateHandle.get<String>(DRAFT_KEY).orEmpty(),
-        ).let { it.copy(canAdd = it.input.isNotBlank()) },
-    )
+    private val _state =
+        MutableStateFlow(
+            AddConfigUiState(
+                input = savedStateHandle.get<String>(DRAFT_KEY).orEmpty(),
+            ).let { it.copy(canAdd = it.input.isNotBlank()) },
+        )
     val state: StateFlow<AddConfigUiState> = _state.asStateFlow()
 
     private val _effects = MutableSharedFlow<AddConfigEffect>(extraBufferCapacity = 16)
@@ -141,7 +155,10 @@ class AddConfigViewModel(
         }
     }
 
-    private fun applyParsed(request: ImportRequest, fromClipboard: Boolean) {
+    private fun applyParsed(
+        request: ImportRequest,
+        fromClipboard: Boolean,
+    ) {
         when (request) {
             is ImportRequest.ProfileLink -> {
                 _state.update { current ->
@@ -164,23 +181,25 @@ class AddConfigViewModel(
                 savedStateHandle[DRAFT_KEY] = request.url
             }
             is ImportRequest.Invalid -> {
-                val key = when (request.reason) {
-                    com.materialvpn.core.domain.model.ImportFailure.INVALID_PROFILE_LINK -> AddConfigMessageKey.INVALID_PROFILE_LINK
-                    com.materialvpn.core.domain.model.ImportFailure.INVALID_SUBSCRIPTION_URL -> AddConfigMessageKey.INVALID_SUBSCRIPTION_URL
-                    com.materialvpn.core.domain.model.ImportFailure.EMPTY_INPUT -> AddConfigMessageKey.INVALID_PROFILE_LINK
-                    com.materialvpn.core.domain.model.ImportFailure.UNSUPPORTED_SCHEME -> AddConfigMessageKey.INVALID_PROFILE_LINK
-                }
+                val key =
+                    when (request.reason) {
+                        ImportFailure.INVALID_PROFILE_LINK -> AddConfigMessageKey.INVALID_PROFILE_LINK
+                        ImportFailure.INVALID_SUBSCRIPTION_URL -> AddConfigMessageKey.INVALID_SUBSCRIPTION_URL
+                        ImportFailure.EMPTY_INPUT -> AddConfigMessageKey.INVALID_PROFILE_LINK
+                        ImportFailure.UNSUPPORTED_SCHEME -> AddConfigMessageKey.INVALID_PROFILE_LINK
+                    }
                 _state.update { it.copy(message = ScreenMessage(key, ScreenMessageTone.ERROR)) }
             }
         }
     }
 
     private fun applyReadFailure(failure: ImportReadFailure) {
-        val key = when (failure) {
-            ImportReadFailure.TOO_LARGE -> AddConfigMessageKey.READ_TOO_LARGE
-            ImportReadFailure.UNREADABLE -> AddConfigMessageKey.READ_UNREADABLE
-            ImportReadFailure.CLIPBOARD_UNAVAILABLE -> AddConfigMessageKey.CLIPBOARD_UNAVAILABLE
-        }
+        val key =
+            when (failure) {
+                ImportReadFailure.TOO_LARGE -> AddConfigMessageKey.READ_TOO_LARGE
+                ImportReadFailure.UNREADABLE -> AddConfigMessageKey.READ_UNREADABLE
+                ImportReadFailure.CLIPBOARD_UNAVAILABLE -> AddConfigMessageKey.CLIPBOARD_UNAVAILABLE
+            }
         _state.update { it.copy(message = ScreenMessage(key, ScreenMessageTone.ERROR)) }
     }
 
@@ -207,11 +226,12 @@ class AddConfigViewModel(
                     }
                 }
                 is ConfigMutationResult.Failure -> {
-                    val key = when (result.error) {
-                        com.materialvpn.core.domain.repository.ConfigFailure.INVALID_PROFILE_LINK -> AddConfigMessageKey.INVALID_PROFILE_LINK
-                        com.materialvpn.core.domain.repository.ConfigFailure.INVALID_SUBSCRIPTION_URL -> AddConfigMessageKey.INVALID_SUBSCRIPTION_URL
-                        else -> AddConfigMessageKey.INVALID_PROFILE_LINK
-                    }
+                    val key =
+                        when (result.error) {
+                            ConfigFailure.INVALID_PROFILE_LINK -> AddConfigMessageKey.INVALID_PROFILE_LINK
+                            ConfigFailure.INVALID_SUBSCRIPTION_URL -> AddConfigMessageKey.INVALID_SUBSCRIPTION_URL
+                            else -> AddConfigMessageKey.INVALID_PROFILE_LINK
+                        }
                     _state.update {
                         it.copy(
                             isAdding = false,

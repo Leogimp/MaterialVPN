@@ -15,32 +15,36 @@ import com.materialvpn.ui.theme.MaterialVpnTheme
 fun ConfigsPreview() {
     MaterialVpnTheme {
         ConfigsScreen(
-            state = ConfigsUiState(
-                groups = listOf(
-                    ConfigGroup(
-                        id = ConfigGroupId("manual"),
-                        name = "Manual",
-                        type = ConfigGroupType.MANUAL,
-                        profiles = listOf(
-                            StoredProfile(
-                                id = ProfileId("p1"),
-                                groupId = ConfigGroupId("manual"),
-                                profile = VlessProfile(
-                                    name = "Amsterdam",
-                                    host = "example.com",
-                                    port = 443,
-                                    uuid = java.util.UUID.randomUUID(),
-                                    security = com.materialvpn.core.domain.model.VlessSecurity.TLS,
-                                    transport = com.materialvpn.core.domain.model.VlessTransport.WS,
-                                ),
-                                latencyMs = 42,
+            state =
+                ConfigsUiState(
+                    groups =
+                        listOf(
+                            ConfigGroup(
+                                id = ConfigGroupId("manual"),
+                                name = "Manual",
+                                type = ConfigGroupType.MANUAL,
+                                profiles =
+                                    listOf(
+                                        StoredProfile(
+                                            id = ProfileId("p1"),
+                                            groupId = ConfigGroupId("manual"),
+                                            profile =
+                                                VlessProfile(
+                                                    name = "Amsterdam",
+                                                    host = "example.com",
+                                                    port = 443,
+                                                    uuid = java.util.UUID.randomUUID(),
+                                                    security = com.materialvpn.core.domain.model.VlessSecurity.TLS,
+                                                    transport = com.materialvpn.core.domain.model.VlessTransport.WS,
+                                                ),
+                                            latencyMs = 42,
+                                        ),
+                                    ),
                             ),
                         ),
-                    ),
+                    selectedGroupId = ConfigGroupId("manual"),
+                    selectedProfileId = ProfileId("p1"),
                 ),
-                selectedGroupId = ConfigGroupId("manual"),
-                selectedProfileId = ProfileId("p1"),
-            ),
             onEvent = {},
         )
     }

@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -22,9 +21,10 @@ fun QrScannerRoute(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
-    val analyzer = remember(viewModel) {
-        QrAnalyzer(onQrCodeScanned = { value -> viewModel.onEvent(QrScannerEvent.CodeScanned(value)) })
-    }
+    val analyzer =
+        remember(viewModel) {
+            QrAnalyzer(onQrCodeScanned = { value -> viewModel.onEvent(QrScannerEvent.CodeScanned(value)) })
+        }
 
     // Collect one-shot results.
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -44,9 +44,10 @@ fun QrScannerRoute(
                     onCancel()
                 }
                 is QrScannerEvent.OpenAppSettings -> {
-                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                        data = Uri.fromParts("package", context.packageName, null)
-                    }
+                    val intent =
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.fromParts("package", context.packageName, null)
+                        }
                     context.startActivity(intent)
                 }
                 else -> viewModel.onEvent(event)

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Schedule
@@ -28,11 +27,11 @@ import com.materialvpn.R
 import com.materialvpn.core.domain.tunnel.TunnelStatsStatus
 import com.materialvpn.ui.components.MetricCard
 import com.materialvpn.ui.components.StatusBadge
+import com.materialvpn.ui.components.StatusTone
 import com.materialvpn.ui.components.VpnCard
 import com.materialvpn.ui.components.VpnScreenHeader
 import com.materialvpn.ui.format.rememberDataFormat
 import com.materialvpn.ui.theme.Dimens
-import com.materialvpn.ui.components.StatusTone
 
 @Composable
 fun StatsScreen(
@@ -48,24 +47,27 @@ fun StatsScreen(
         },
     ) { padding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(Dimens.ScreenHorizontalPadding),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(Dimens.ScreenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(Dimens.CardGap),
         ) {
             VpnScreenHeader(title = stringResource(R.string.stats_title))
 
-            val statusText = when (state.statsStatus) {
-                TunnelStatsStatus.IDLE -> stringResource(R.string.stats_status_idle)
-                TunnelStatsStatus.AVAILABLE -> stringResource(R.string.stats_status_available)
-                TunnelStatsStatus.UNAVAILABLE -> stringResource(R.string.stats_status_unavailable)
-            }
-            val tone = when (state.statsStatus) {
-                TunnelStatsStatus.IDLE -> StatusTone.NEUTRAL
-                TunnelStatsStatus.AVAILABLE -> StatusTone.ACTIVE
-                TunnelStatsStatus.UNAVAILABLE -> StatusTone.ERROR
-            }
+            val statusText =
+                when (state.statsStatus) {
+                    TunnelStatsStatus.IDLE -> stringResource(R.string.stats_status_idle)
+                    TunnelStatsStatus.AVAILABLE -> stringResource(R.string.stats_status_available)
+                    TunnelStatsStatus.UNAVAILABLE -> stringResource(R.string.stats_status_unavailable)
+                }
+            val tone =
+                when (state.statsStatus) {
+                    TunnelStatsStatus.IDLE -> StatusTone.NEUTRAL
+                    TunnelStatsStatus.AVAILABLE -> StatusTone.ACTIVE
+                    TunnelStatsStatus.UNAVAILABLE -> StatusTone.ERROR
+                }
             StatusBadge(text = statusText, tone = tone)
 
             if (state.statsSource == com.materialvpn.core.domain.tunnel.TunnelStatsSourceKind.SIMULATED) {
