@@ -27,16 +27,10 @@ class QrScannerViewModel : ViewModel() {
                 _uiState.update {
                     it.copy(
                         permissionState =
-                            if (event.granted) {
-                                QrPermissionState.Granted
-                            } else {
-                                if (it.permissionState ==
-                                    QrPermissionState.PermanentlyDenied
-                                ) {
-                                    QrPermissionState.PermanentlyDenied
-                                } else {
-                                    QrPermissionState.Denied
-                                }
+                            when {
+                                event.granted -> QrPermissionState.Granted
+                                event.permanentlyDenied -> QrPermissionState.PermanentlyDenied
+                                else -> QrPermissionState.Denied
                             },
                         message =
                             if (event.granted) {
@@ -46,6 +40,19 @@ class QrScannerViewModel : ViewModel() {
                                     QrScreenMessageKey.CameraPermissionDenied,
                                     ScreenMessageTone.ERROR,
                                 )
+                            },
+                    )
+                }
+            }
+            is QrScannerEvent.PermissionChecked -> {
+                _uiState.update {
+                    it.copy(
+                        permissionState = event.state,
+                        message =
+                            if (event.state == QrPermissionState.Granted) {
+                                null
+                            } else {
+                                it.message
                             },
                     )
                 }

@@ -1,6 +1,7 @@
 package com.materialvpn.feature.qr
 
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,17 +21,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.materialvpn.R
 
 @Composable
@@ -42,11 +46,43 @@ fun QrScannerScreen(
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentPermissionState by rememberUpdatedState(uiState.permissionState)
+    val cameraPermission = android.Manifest.permission.CAMERA
 
     // Prevent screen capture while the scanner is visible.
     DisposableEffect(Unit) {
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+
+    // Re-evaluate the real OS permission on entry and on every ON_RESUME so the
+    // state stays authoritative across permission-dialog and app-settings returns.
+    val syncPermissionState = {
+        val state =
+            when {
+                ContextCompat.checkSelfPermission(context, cameraPermission) ==
+                    PackageManager.PERMISSION_GRANTED -> QrPermissionState.Granted
+                activity
+                    ?.shouldShowRequestPermissionRationale(cameraPermission) == true -> QrPermissionState.Denied
+                currentPermissionState != QrPermissionState.Unknown -> QrPermissionState.PermanentlyDenied
+                else -> QrPermissionState.Unknown
+            }
+        if (state != currentPermissionState) {
+            onEvent(QrScannerEvent.PermissionChecked(state))
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    syncPermissionState()
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        syncPermissionState()
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val permissionLauncher =
@@ -55,71 +91,53 @@ fun QrScannerScreen(
         ) { granted ->
             val permanentlyDenied =
                 !granted &&
-                    activity?.shouldShowRequestPermissionRationale(android.Manifest.permission.CAMERA) == false &&
-                    uiState.permissionState == QrPermissionState.Denied
-            onEvent(QrScannerEvent.PermissionResult(granted))
-            if (!granted && permanentlyDenied) {
-                onEvent(QrScannerEvent.PermissionResult(false))
-            }
+                    activity?.shouldShowRequestPermissionRationale(cameraPermission) == false
+            onEvent(QrScannerEvent.PermissionResult(granted, permanentlyDenied))
         }
 
-    // Auto-request once when state is Unknown.
-    var requested by remember { mutableStateOf(false) }
-    if (!requested && uiState.permissionState == QrPermissionState.Unknown) {
-        requested = true
+    // First-ever ask: fire the system dialog straight away when the OS state
+    // is not yet determined, instead of staging a rationale screen first.
+    LaunchedEffect(uiState.permissionState) {
+        if (uiState.permissionState != QrPermissionState.Unknown) return@LaunchedEffect
+        val granted =
+            ContextCompat.checkSelfPermission(context, cameraPermission) ==
+                PackageManager.PERMISSION_GRANTED
+        val showedRationale = activity?.shouldShowRequestPermissionRationale(cameraPermission) == true
+        if (!granted && !showedRationale) {
+            permissionLauncher.launch(cameraPermission)
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
         when (uiState.permissionState) {
-            QrPermissionState.Granted, QrPermissionState.Unknown -> {
-                if (uiState.permissionState == QrPermissionState.Granted) {
-                    if (analyzer != null) {
-                        QrScannerPreview(
-                            analyzer = analyzer,
-                            torchEnabled = uiState.torchEnabled,
-                            onTorchAvailable = { /* handled by VM via state if needed */ },
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                    if (uiState.torchAvailable) {
-                        IconButton(
-                            onClick = { onEvent(QrScannerEvent.ToggleTorch) },
-                            modifier =
-                                Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(16.dp)
-                                    .semantics { contentDescription = context.getString(R.string.qr_toggle_torch) },
-                        ) {
-                            Icon(Icons.Filled.FlashlightOn, contentDescription = null)
-                        }
-                    }
-                } else {
-                    // Rationale before prompt.
-                    Column(
+            QrPermissionState.Granted -> {
+                if (analyzer != null) {
+                    QrScannerPreview(
+                        analyzer = analyzer,
+                        torchEnabled = uiState.torchEnabled,
+                        onTorchAvailable = { /* handled by VM via state if needed */ },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                if (uiState.torchAvailable) {
+                    IconButton(
+                        onClick = { onEvent(QrScannerEvent.ToggleTorch) },
                         modifier =
                             Modifier
-                                .fillMaxSize()
-                                .padding(24.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                                .align(Alignment.TopEnd)
+                                .padding(16.dp)
+                                .semantics { contentDescription = context.getString(R.string.qr_toggle_torch) },
                     ) {
-                        Text(stringResource(R.string.qr_camera_permission_rationale))
-                        Button(
-                            onClick = {
-                                permissionLauncher.launch(android.Manifest.permission.CAMERA)
-                            },
-                            modifier = Modifier.padding(top = 16.dp),
-                        ) {
-                            Text(stringResource(R.string.qr_allow_camera))
-                        }
+                        Icon(Icons.Filled.FlashlightOn, contentDescription = null)
                     }
                 }
             }
+            QrPermissionState.Unknown -> Unit
             QrPermissionState.Denied -> {
                 PermissionDeniedContent(
                     permanent = false,
                     onOpenSettings = { onEvent(QrScannerEvent.OpenAppSettings) },
-                    onRequestPermission = { permissionLauncher.launch(android.Manifest.permission.CAMERA) },
+                    onRequestPermission = { permissionLauncher.launch(cameraPermission) },
                 )
             }
             QrPermissionState.PermanentlyDenied -> {
@@ -183,7 +201,7 @@ private fun PermissionDeniedContent(
             if (permanent) {
                 stringResource(R.string.qr_permission_permanently_denied)
             } else {
-                stringResource(R.string.qr_permission_denied)
+                stringResource(R.string.qr_camera_permission_rationale)
             },
         )
         if (permanent) {

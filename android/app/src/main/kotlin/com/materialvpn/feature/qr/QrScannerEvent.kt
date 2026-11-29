@@ -3,6 +3,11 @@ package com.materialvpn.feature.qr
 sealed interface QrScannerEvent {
     data class PermissionResult(
         val granted: Boolean,
+        val permanentlyDenied: Boolean = false,
+    ) : QrScannerEvent
+
+    data class PermissionChecked(
+        val state: QrPermissionState,
     ) : QrScannerEvent
 
     data object ToggleTorch : QrScannerEvent

@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -82,6 +83,7 @@ class StatsViewModel(
     private var previousSnapshot: com.materialvpn.core.domain.tunnel.TunnelStatsSnapshot? = null
     private var tickerJob: Job? = null
     private var statsJob: Job? = null
+    private val statsWindowActive = MutableStateFlow(false)
 
     init {
         configRepository?.let { repo ->
@@ -123,21 +125,27 @@ class StatsViewModel(
 
         statsJob =
             viewModelScope.launch {
-                statsSource.observe(tunnelController.session).collect { snapshot ->
-                    val rates = StatsCalculator.speeds(previousSnapshot, snapshot)
-                    previousSnapshot = snapshot
-                    val reset = snapshot.sessionId == null || snapshot.status == TunnelStatsStatus.IDLE
-                    _state.value =
-                        _state.value.copy(
-                            downloadedBytes = if (reset) 0L else snapshot.downloadedBytes,
-                            uploadedBytes = if (reset) 0L else snapshot.uploadedBytes,
-                            downloadMbps = if (reset) 0.0 else rates.downloadMbps,
-                            uploadMbps = if (reset) 0.0 else rates.uploadMbps,
-                            statsStatus = snapshot.status,
-                            statsSource = snapshot.source,
-                        )
-                    refreshProfileInfo(tunnelController.session.value)
-                    updateDuration()
+                statsWindowActive.collectLatest { active ->
+                    if (active) {
+                        statsSource.observe(tunnelController.session).collect { snapshot ->
+                            val rates = StatsCalculator.speeds(previousSnapshot, snapshot)
+                            previousSnapshot = snapshot
+                            val reset = snapshot.sessionId == null || snapshot.status == TunnelStatsStatus.IDLE
+                            _state.value =
+                                _state.value.copy(
+                                    downloadedBytes = if (reset) 0L else snapshot.downloadedBytes,
+                                    uploadedBytes = if (reset) 0L else snapshot.uploadedBytes,
+                                    downloadMbps = if (reset) 0.0 else rates.downloadMbps,
+                                    uploadMbps = if (reset) 0.0 else rates.uploadMbps,
+                                    statsStatus = snapshot.status,
+                                    statsSource = snapshot.source,
+                                )
+                            refreshProfileInfo(tunnelController.session.value)
+                            updateDuration()
+                        }
+                    } else {
+                        previousSnapshot = null
+                    }
                 }
             }
 
@@ -154,6 +162,11 @@ class StatsViewModel(
         when (event) {
             StatsEvent.DismissMessage -> _state.value = _state.value.copy(message = null)
         }
+    }
+
+    /** Stats polling only runs while the hosting window is resumed. */
+    fun setStatsWindowActive(active: Boolean) {
+        statsWindowActive.value = active
     }
 
     private fun updateDuration() {

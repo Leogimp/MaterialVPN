@@ -43,6 +43,7 @@ class HomeViewModel(
 
     private var statsJob: Job? = null
     private var currentSession: TunnelSession? = null
+    private val statsWindowActive = MutableStateFlow(false)
 
     init {
         viewModelScope.launch {
@@ -92,17 +93,30 @@ class HomeViewModel(
         }
         statsJob =
             viewModelScope.launch {
-                tunnelStatsSource.observe(tunnelController.session).collectLatest { snapshot ->
-                    if (snapshot.sessionId != session.sessionId && snapshot.sessionId != null) return@collectLatest
-                    val available = snapshot.status == TunnelStatsStatus.AVAILABLE
-                    _state.value =
-                        _state.value.copy(
-                            downloadMbps = if (available) _state.value.downloadMbps else 0.0,
-                            uploadMbps = if (available) _state.value.uploadMbps else 0.0,
-                            statsAvailable = available,
-                        )
+                statsWindowActive.collectLatest { active ->
+                    if (active) {
+                        tunnelStatsSource.observe(tunnelController.session).collectLatest { snapshot ->
+                            if (snapshot.sessionId != session.sessionId &&
+                                snapshot.sessionId != null
+                            ) {
+                                return@collectLatest
+                            }
+                            val available = snapshot.status == TunnelStatsStatus.AVAILABLE
+                            _state.value =
+                                _state.value.copy(
+                                    downloadMbps = if (available) _state.value.downloadMbps else 0.0,
+                                    uploadMbps = if (available) _state.value.uploadMbps else 0.0,
+                                    statsAvailable = available,
+                                )
+                        }
+                    }
                 }
             }
+    }
+
+    /** Stats polling only runs while the hosting window is resumed. */
+    fun setStatsWindowActive(active: Boolean) {
+        statsWindowActive.value = active
     }
 
     fun onEvent(event: HomeEvent) {

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -27,12 +28,8 @@ fun QrScannerRoute(
         }
 
     // Collect one-shot results.
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    LaunchedEffect(Unit) {
         viewModel.scannedText.collect { value -> onScanned(value) }
-    }
-
-    androidx.compose.runtime.LaunchedEffect(uiState.permissionState) {
-        // no-op
     }
 
     QrScannerScreen(
