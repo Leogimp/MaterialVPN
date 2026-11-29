@@ -1,0 +1,96 @@
+package com.materialvpn.core.data.persistence
+
+import com.materialvpn.core.domain.model.ConfigGroupType
+import com.materialvpn.core.domain.model.TunStack
+import kotlinx.serialization.Serializable
+
+/**
+ * Snapshot schema version 1. Bumped only together with an explicit migration;
+ * unknown future versions are rejected with `UNSUPPORTED_SCHEMA`.
+ */
+const val SNAPSHOT_SCHEMA_VERSION = 1
+
+/**
+ * Upper bound for a single serialized snapshot, both in memory and on disk.
+ * The data contract fixes this at 64 MiB for the frontend build.
+ */
+const val MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024
+
+@Serializable
+data class SnapshotProfileData(
+    val kind: String = "VLESS",
+    val uuid: String = "",
+    val host: String = "",
+    val port: Int = 0,
+    val encryption: String = "none",
+    val security: String = "NONE",
+    val sni: String = "",
+    val fp: String = "",
+    val alpn: List<String> = emptyList(),
+    val allowInsecure: Boolean = false,
+    val pbk: String = "",
+    val sid: String = "",
+    val spx: String = "",
+    val supportX25519Mlkem768: Boolean = false,
+    val flow: String = "",
+    val transport: String = "TCP",
+    val path: String = "",
+    val transportHost: String = "",
+    val serviceName: String = "",
+    val mode: String = "",
+    val name: String = "",
+    val description: String = "",
+    val ssMethod: String = "",
+    val ssPassword: String = "",
+    val shadowTlsPort: Int? = null,
+    val shadowTlsPassword: String? = null,
+    val shadowTlsSni: String? = null,
+    val shadowTlsVersion: Int = 3,
+    val unknownParams: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+data class SnapshotProfile(
+    /** Stable storage ID, independent of protocol credentials. */
+    val id: String,
+    val groupId: String,
+    val latencyMs: Int? = null,
+    val profile: SnapshotProfileData,
+)
+
+@Serializable
+data class SnapshotGroup(
+    val id: String,
+    val name: String,
+    val type: String,
+    /** Subscription URL; non-null only for subscription groups. */
+    val url: String? = null,
+    val profiles: List<SnapshotProfile> = emptyList(),
+    val lastRefreshEpochMs: Long? = null,
+)
+
+@Serializable
+data class SnapshotSettings(
+    val mtu: Int = 1400,
+    val tunStack: String = TunStack.SYSTEM.name,
+)
+
+/**
+ * The whole persisted application state. One snapshot is encrypted and stored
+ * atomically; every mutation rewrites it through a single mutex-serialized path.
+ */
+@Serializable
+data class AppDataSnapshot(
+    val schemaVersion: Int = SNAPSHOT_SCHEMA_VERSION,
+    val groups: List<SnapshotGroup> = emptyList(),
+    val selectedGroupId: String? = null,
+    val selectedProfileId: String? = null,
+    val settings: SnapshotSettings = SnapshotSettings(),
+)
+
+/** Resolves the [ConfigGroupType] stored as a string, defaulting safely. */
+fun String.toSnapshotGroupType(): ConfigGroupType =
+    ConfigGroupType.entries.firstOrNull { it.name == this } ?: ConfigGroupType.SUBSCRIPTION
+
+/** Resolves the [TunStack] stored as a string, defaulting safely. */
+fun String.toSnapshotTunStack(): TunStack = TunStack.entries.firstOrNull { it.name == this } ?: TunStack.SYSTEM

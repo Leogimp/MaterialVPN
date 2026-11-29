@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Demo tunnel module manifest.
+
+  This module is intentionally inert: it declares no permissions, services,
+  receivers, or providers, and must never reference VpnService, tun interfaces,
+  sockets, or foreground notifications. Real backend work belongs to a later wave.
+-->
+<manifest />
