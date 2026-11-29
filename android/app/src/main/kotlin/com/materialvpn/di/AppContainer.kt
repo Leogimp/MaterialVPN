@@ -14,8 +14,9 @@ import com.materialvpn.core.domain.tunnel.ElapsedTimeClock
 import com.materialvpn.core.domain.tunnel.TunnelController
 import com.materialvpn.core.domain.tunnel.TunnelStatsSource
 import com.materialvpn.core.domain.usecase.ImportConfigUseCase
-import com.materialvpn.core.tunnel.demo.DemoTunnelController
-import com.materialvpn.core.tunnel.demo.DemoTunnelStatsSource
+import com.materialvpn.core.tunnel.engine.EngineStatsSource
+import com.materialvpn.core.tunnel.engine.RealTunnelController
+import com.materialvpn.core.tunnel.engine.TunnelServiceCoordinator
 import com.materialvpn.platform.AndroidConfigImportSource
 import com.materialvpn.platform.ConfigImportSource
 import kotlinx.coroutines.CoroutineName
@@ -23,16 +24,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
-/** Monotonic clock shared by the demo tunnel and the statistics screens. */
+/** Monotonic clock shared by the tunnel engine and the statistics screens. */
 object SystemElapsedClock : ElapsedTimeClock {
     override fun elapsedRealtime(): Long = SystemClock.elapsedRealtime()
 }
 
 /**
  * Manual composition root for application-scope collaborators. Repositories,
- * the pinger, and the demo tunnel live for the whole process so an active demo
- * session survives activity recreation, while process death simply restores
- * persisted data and leaves the tunnel disconnected.
+ * the pinger, and the tunnel controller live for the whole process so an
+ * active session survives activity recreation, while process death simply
+ * restores persisted data and leaves the tunnel disconnected.
  */
 class AppContainer(
     context: Context,
@@ -53,9 +54,22 @@ class AppContainer(
 
     val profilePinger: ProfilePinger = TcpProfilePinger()
 
-    val tunnelController: TunnelController = DemoTunnelController(clock = SystemElapsedClock)
+    val tunnelController: TunnelController =
+        RealTunnelController(
+            clock = SystemElapsedClock,
+            scope = applicationScope,
+            permissionGate = RealTunnelController.ContextVpnPermissionGate(context),
+            serviceLauncher = RealTunnelController.ContextServiceLauncher(context),
+        )
 
-    val tunnelStatsSource: TunnelStatsSource = DemoTunnelStatsSource(clock = SystemElapsedClock)
+    /** Typed view of the real controller for the consent-intent handoff. */
+    val realTunnelController: RealTunnelController? = tunnelController as? RealTunnelController
+
+    val tunnelStatsSource: TunnelStatsSource =
+        EngineStatsSource(
+            clock = SystemElapsedClock,
+            clientProvider = { TunnelServiceCoordinator.activeClashClient },
+        )
 
     val importConfigUseCase: ImportConfigUseCase = ImportConfigUseCase(configRepository)
 

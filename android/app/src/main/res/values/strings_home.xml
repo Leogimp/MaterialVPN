@@ -25,4 +25,5 @@
     <string name="home_latency_unknown">--ms</string>
     <string name="home_message_no_selection">Select a config first</string>
     <string name="home_message_toggle_failed">Connection failed</string>
+    <string name="home_message_consent_denied">VPN permission was not granted. Enable it to connect.</string>
 </resources>

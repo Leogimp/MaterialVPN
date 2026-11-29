@@ -15,6 +15,5 @@
     <string name="stats_status_idle">Idle</string>
     <string name="stats_status_available">Available</string>
     <string name="stats_status_unavailable">Unavailable</string>
-    <string name="stats_simulated_connection">Simulated counters</string>
     <string name="stats_not_connected">Not connected</string>
 </resources>

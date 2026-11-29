@@ -49,7 +49,10 @@ internal const val CURL_ZONE_BOTTOM_FRACTION = 0.60f
  * no clipping — so insetting by half the stroke keeps even the round caps
  * smoothly inside the zone.
  */
-internal fun curlZoneRange(height: Float, insetPx: Float = 0f): ClosedFloatingPointRange<Float> =
+internal fun curlZoneRange(
+    height: Float,
+    insetPx: Float = 0f,
+): ClosedFloatingPointRange<Float> =
     (CURL_ZONE_TOP_FRACTION * height + insetPx)..(CURL_ZONE_BOTTOM_FRACTION * height - insetPx)
 
 /**
@@ -226,8 +229,7 @@ internal data class CurlSpec(
 }
 
 /** Total anchor arc length of a route: the sum of its leg lengths. */
-internal fun polylineLength(points: List<Offset>): Float =
-    points.zipWithNext { a, b -> (b - a).getDistance() }.sum()
+internal fun polylineLength(points: List<Offset>): Float = points.zipWithNext { a, b -> (b - a).getDistance() }.sum()
 
 /**
  * Grows a route until its arc length reaches [minArcLengthPx] (times a small
@@ -313,7 +315,10 @@ internal fun randomCurlSpec(random: Random = Random): CurlSpec =
     )
 
 /** Turn between two leg directions, in degrees: 0 is straight, 180 a reversal. */
-internal fun turnDegrees(u1: Offset, u2: Offset): Float {
+internal fun turnDegrees(
+    u1: Offset,
+    u2: Offset,
+): Float {
     val dot = (u1.x * u2.x + u1.y * u2.y).coerceIn(-1f, 1f)
     return Math.toDegrees(acos(dot).toDouble()).toFloat()
 }
@@ -337,8 +342,8 @@ internal fun mergeShortLegs(points: List<Offset>): List<Offset> {
             if (leg < CURL_MERGE_LEG_FRACTION * min(prevLeg, nextLeg)) {
                 current =
                     current.subList(0, i) +
-                        listOf((current[i] + current[i + 1]) * 0.5f) +
-                        current.subList(i + 2, current.size)
+                    listOf((current[i] + current[i + 1]) * 0.5f) +
+                    current.subList(i + 2, current.size)
                 merged = true
                 break
             }
@@ -416,7 +421,8 @@ private fun roundingArc(
         // with reach, so shrinking reach would only tighten it further
         val liftCapped = built.separation < 0.75f * (baseReach * scale) - 0.01f
         val apexRadius = 0.15f * built.separation * built.separation / (baseReach * scale)
-        if (turn <= CURL_REVERSAL_TURN_DEG || !liftCapped ||
+        if (turn <= CURL_REVERSAL_TURN_DEG ||
+            !liftCapped ||
             apexRadius >= CURL_MIN_ROUNDING_RADIUS_PX
         ) {
             return built.arc
@@ -490,6 +496,7 @@ private fun buildRoundingArc(
     fun liftCapacity(side: Float): Float {
         if (yBand == null) return wanted
         val n = perp * side
+
         fun cap(fixedYOffset: Float): Float =
             when {
                 n.y > 1e-4f -> (bandTop - vertex.y - fixedYOffset) / n.y

@@ -195,8 +195,10 @@ class EdgeCurlsTest {
                 assertTrue(point.y <= CURL_ZONE_BOTTOM_FRACTION * height)
                 // shallow reach: never sweeps across the screen, even when the
                 // arc-length floor has grown the bends to the depth cap
-                assertTrue(point.x in 0f..CURL_MAX_DEPTH_FRACTION * width + 0.01f ||
-                    point.x in width - CURL_MAX_DEPTH_FRACTION * width - 0.01f..width)
+                assertTrue(
+                    point.x in 0f..CURL_MAX_DEPTH_FRACTION * width + 0.01f ||
+                        point.x in width - CURL_MAX_DEPTH_FRACTION * width - 0.01f..width,
+                )
             }
         }
     }
@@ -504,8 +506,7 @@ class EdgeCurlsTest {
         // the floor is a bottom limit, not a fixed-size target: it must hold
         // on small phones and tablets alike, always after the zone clamping
         val random = Random(5)
-        listOf(360f to 640f, 411f to 891f, 800f to 1200f, 1080f to 2100f).forEach {
-            (canvasWidth, canvasHeight) ->
+        listOf(360f to 640f, 411f to 891f, 800f to 1200f, 1080f to 2100f).forEach { (canvasWidth, canvasHeight) ->
             val band = curlZoneRange(canvasHeight, insetPx = CurlStrokeWidth.value / 2f)
             val minArcLengthPx = 0.45f * canvasWidth
             repeat(100) { index ->

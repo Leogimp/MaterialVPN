@@ -8,12 +8,12 @@ Native Kotlin/Jetpack Compose port of the Windows Material VPN client. The migra
 | --- | --- |
 | Phase 0: decisions and core spike | Blocked: libbox 1.15+ decision and physical-device validation are pending |
 | Phase 1: project skeleton and domain layer | Implemented in this branch; verification is run locally and in CI |
-| Phase 2: tunnel vertical slice | Not started |
-| Phase 3: storage, subscriptions and imports | Not started |
-| Phase 4: UI and feature parity | Foundation theme/status screen only |
+| Phase 2: tunnel vertical slice | Real engine implemented: `VpnService` + libbox engine adapter, consent flow, Clash API stats |
+| Phase 3: storage, subscriptions and imports | Implemented (encrypted snapshot store; Room deferred) |
+| Phase 4: UI and feature parity | Theme, status screen, configs, stats, settings and import flows |
 | Phase 5: hardening and release | CI signing and release automation added; release hardening pending |
 
-The current debug and release APKs are foundation builds. They do **not** declare or start a `VpnService`, route traffic, or connect to a VPN.
+The APKs now ship the real tunnel: a `TunnelVpnService` establishes the tun interface, runs the sing-box engine (libbox, loaded reflectively until a pinned AAR is approved) with the same config shape as the Windows client, probes the Clash API for readiness and feeds live traffic counters to the UI. Without the libbox AAR the engine reports a clean `ENGINE_FAILURE`; the demo controllers remain under `core.tunnel.demo` for previews and tests.
 
 ## Decisions recorded for Phase 1
 
@@ -27,7 +27,7 @@ The current debug and release APKs are foundation builds. They do **not** declar
 
 ## Open release blockers
 
-1. Obtain a pinned libbox 1.15+ AAR or approve a reproducible source build.
+1. Obtain a pinned libbox 1.15+ AAR or approve a reproducible source build. The engine adapter (`core/tunnel/.../engine/LibboxEngine.kt`) loads the `io.nekohasekai.libbox` bindings reflectively, so dropping the AAR into `core/tunnel/libs/` (or adding a dependency) activates the tunnel with no code changes; until then connections fail fast with `ENGINE_FAILURE`.
 2. Run the Phase 0 traffic/DNS/socket-protection/shutdown/handoff tests on a physical Android device.
 3. Decide whether to add Google Play distribution alongside direct APK releases.
 4. Resolve the application license and GPL-3.0 corresponding-source obligations before distributing a libbox-linked build.

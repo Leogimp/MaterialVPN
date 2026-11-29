@@ -78,7 +78,7 @@ fun SettingsScreen(
                 )
             }
             AboutCard(state = state)
-            DemoEngineCard()
+            EngineCard(state = state)
         }
     }
 }
@@ -190,15 +190,22 @@ private fun AboutCard(state: SettingsUiState) {
 }
 
 @Composable
-private fun DemoEngineCard() {
+private fun EngineCard(state: SettingsUiState) {
     VpnCard(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = stringResource(R.string.settings_demo_engine_title),
+            text = stringResource(R.string.settings_real_engine_title),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            text = stringResource(R.string.settings_demo_engine_body),
+            text =
+                stringResource(
+                    if (state.engineAvailable) {
+                        R.string.settings_real_engine_body
+                    } else {
+                        R.string.settings_real_engine_missing_body
+                    },
+                ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

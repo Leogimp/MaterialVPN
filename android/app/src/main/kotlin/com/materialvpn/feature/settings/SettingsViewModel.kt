@@ -18,12 +18,18 @@ import kotlinx.coroutines.launch
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val tunnelMode: TunnelMode,
+    private val engineAvailable: Boolean = true,
     val appVersion: String,
     val dataDirectory: String,
 ) : ViewModel() {
     private val _state =
         MutableStateFlow(
-            SettingsUiState(appVersion = appVersion, dataDirectory = dataDirectory, tunnelMode = tunnelMode),
+            SettingsUiState(
+                appVersion = appVersion,
+                dataDirectory = dataDirectory,
+                tunnelMode = tunnelMode,
+                engineAvailable = engineAvailable,
+            ),
         )
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 

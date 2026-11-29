@@ -11,6 +11,7 @@ data class SettingsUiState(
     val appVersion: String = "",
     val dataDirectory: String = "",
     val tunnelMode: TunnelMode = TunnelMode.DEMO,
+    val engineAvailable: Boolean = true,
     val message: ScreenMessage? = null,
 )
 

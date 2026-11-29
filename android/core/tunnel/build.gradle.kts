@@ -23,6 +23,12 @@ android {
         abortOnError = true
         checkReleaseBuilds = true
     }
+
+    // Engine controller unit tests exercise the consent/launch seams without a
+    // device; stubbed android.jar calls return defaults instead of throwing.
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 kotlin {
@@ -32,6 +38,7 @@ kotlin {
 dependencies {
     implementation(project(":core:domain"))
     implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

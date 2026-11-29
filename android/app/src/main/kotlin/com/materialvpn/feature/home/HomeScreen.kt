@@ -259,4 +259,5 @@ private fun messageText(message: ScreenMessage): Int =
     when (message.key) {
         HomeScreenMessageKey.NO_SELECTION -> R.string.home_message_no_selection
         HomeScreenMessageKey.TOGGLE_FAILED -> R.string.home_message_toggle_failed
+        HomeScreenMessageKey.CONSENT_DENIED -> R.string.home_message_consent_denied
     }

@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import com.materialvpn.R
-import com.materialvpn.core.domain.tunnel.TunnelStatsSourceKind
 import com.materialvpn.core.domain.tunnel.TunnelStatsStatus
 import com.materialvpn.ui.components.MetricCard
 import com.materialvpn.ui.components.VpnCard
@@ -65,14 +64,6 @@ fun StatsScreen(
             verticalArrangement = Arrangement.spacedBy(Dimens.CardGap),
         ) {
             SessionHeroCard(state = state, dataFormat = dataFormat)
-
-            if (state.statsSource == TunnelStatsSourceKind.SIMULATED) {
-                Text(
-                    text = stringResource(R.string.stats_simulated_connection),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.tertiary,
-                )
-            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

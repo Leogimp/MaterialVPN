@@ -206,15 +206,16 @@ class AesGcmSnapshotCipher(
             }
         val ciphertext =
             try {
-                cipher.apply {
-                    // No GCMParameterSpec here: the cipher generates the IV itself.
-                    // AndroidKeyStore keys created with
-                    // setRandomizedEncryptionRequired(true) reject caller-supplied
-                    // nonces with CallerNonceProhibited, so encryption must let the
-                    // keystore pick a fresh random IV.
-                    init(Cipher.ENCRYPT_MODE, key)
-                    updateAAD(aad)
-                }.doFinal(plaintext)
+                cipher
+                    .apply {
+                        // No GCMParameterSpec here: the cipher generates the IV itself.
+                        // AndroidKeyStore keys created with
+                        // setRandomizedEncryptionRequired(true) reject caller-supplied
+                        // nonces with CallerNonceProhibited, so encryption must let the
+                        // keystore pick a fresh random IV.
+                        init(Cipher.ENCRYPT_MODE, key)
+                        updateAAD(aad)
+                    }.doFinal(plaintext)
             } catch (_: GeneralSecurityException) {
                 return SnapshotEncryptResult.Failure(SnapshotStoreError.IO_ERROR)
             }

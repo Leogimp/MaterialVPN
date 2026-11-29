@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.materialvpn.core.tunnel.engine.RealTunnelController
 import com.materialvpn.feature.addconfig.AddConfigViewModel
 import com.materialvpn.feature.configs.ConfigsViewModel
 import com.materialvpn.feature.home.HomeViewModel
@@ -26,6 +27,7 @@ class AppGraph(
                     settingsRepository = container.settingsRepository,
                     tunnelController = container.tunnelController,
                     tunnelStatsSource = container.tunnelStatsSource,
+                    consentIntentProvider = { container.realTunnelController?.consumeConsentIntent() },
                 )
             }
         }
@@ -63,6 +65,7 @@ class AppGraph(
                 SettingsViewModel(
                     settingsRepository = container.settingsRepository,
                     tunnelMode = container.tunnelController.mode,
+                    engineAvailable = (container.tunnelController as? RealTunnelController)?.engineAvailable ?: false,
                     appVersion = appVersion,
                     dataDirectory = dataDirectory,
                 )

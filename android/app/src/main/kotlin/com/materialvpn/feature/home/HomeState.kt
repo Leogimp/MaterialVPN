@@ -1,5 +1,6 @@
 package com.materialvpn.feature.home
 
+import android.content.Intent
 import com.materialvpn.core.domain.tunnel.TunnelMode
 import com.materialvpn.core.domain.tunnel.TunnelState
 
@@ -20,6 +21,17 @@ sealed interface HomeEvent {
     data object OpenConfigs : HomeEvent
 
     data object DismissMessage : HomeEvent
+
+    /** One-shot: open the system VPN consent dialog with this intent. */
+    data class RequestVpnConsent(
+        val intent: Intent,
+    ) : HomeEvent
+}
+
+enum class HomeScreenMessageKey {
+    NO_SELECTION,
+    TOGGLE_FAILED,
+    CONSENT_DENIED,
 }
 
 enum class ScreenMessageTone { INFO, ERROR }
@@ -29,8 +41,3 @@ data class ScreenMessage(
     val tone: ScreenMessageTone,
     val args: List<String> = emptyList(),
 )
-
-enum class HomeScreenMessageKey {
-    NO_SELECTION,
-    TOGGLE_FAILED,
-}

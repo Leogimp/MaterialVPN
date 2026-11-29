@@ -17,6 +17,7 @@
     <string name="settings_about_app">App</string>
     <string name="settings_about_data_folder">Data folder</string>
     <string name="settings_tunnel_mode">Tunnel mode: %1$s</string>
-    <string name="settings_demo_engine_title">Demo engine</string>
-    <string name="settings_demo_engine_body">This app uses a demo tunnel engine. It simulates connection state and traffic without routing real traffic or starting a VPN.</string>
+    <string name="settings_real_engine_title">Real engine</string>
+    <string name="settings_real_engine_body">Connections run through a VPN tunnel with the sing-box engine. Traffic is routed through the selected profile.</string>
+    <string name="settings_real_engine_missing_body">The real engine is selected, but the sing-box engine library is not bundled with this build. Connections will fail until it is added.</string>
 </resources>

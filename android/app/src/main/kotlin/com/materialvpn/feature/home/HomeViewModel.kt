@@ -1,5 +1,6 @@
 package com.materialvpn.feature.home
 
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.materialvpn.core.domain.model.AppSettings
@@ -9,6 +10,7 @@ import com.materialvpn.core.domain.repository.SettingsRepository
 import com.materialvpn.core.domain.tunnel.ElapsedTimeClock
 import com.materialvpn.core.domain.tunnel.TunnelController
 import com.materialvpn.core.domain.tunnel.TunnelSession
+import com.materialvpn.core.domain.tunnel.TunnelStartResult
 import com.materialvpn.core.domain.tunnel.TunnelState
 import com.materialvpn.core.domain.tunnel.TunnelStatsSource
 import com.materialvpn.core.domain.tunnel.TunnelStatsStatus
@@ -30,6 +32,7 @@ class HomeViewModel(
     private val tunnelController: TunnelController,
     private val tunnelStatsSource: TunnelStatsSource,
     private val clock: ElapsedTimeClock? = null,
+    private val consentIntentProvider: (() -> Intent?)? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState(tunnelMode = tunnelController.mode))
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
@@ -107,6 +110,8 @@ class HomeViewModel(
             HomeEvent.ToggleTunnel -> toggleTunnel()
             HomeEvent.OpenConfigs -> _events.tryEmit(HomeEvent.OpenConfigs)
             HomeEvent.DismissMessage -> _state.value = _state.value.copy(message = null)
+            // Consent launching happens through the events flow; nothing to do here.
+            is HomeEvent.RequestVpnConsent -> Unit
         }
     }
 
@@ -138,14 +143,43 @@ class HomeViewModel(
                 if (currentState == TunnelState.ERROR || currentState == TunnelState.REVOKED) {
                     tunnelController.reset()
                 }
-                val result = tunnelController.start(selected.profile, settings)
-                if (result is com.materialvpn.core.domain.tunnel.TunnelStartResult.Failed) {
-                    _state.value =
-                        _state.value.copy(
-                            message = ScreenMessage(HomeScreenMessageKey.TOGGLE_FAILED, ScreenMessageTone.ERROR),
-                        )
+                when (val result = tunnelController.start(selected.profile, settings)) {
+                    is TunnelStartResult.Started -> Unit
+                    TunnelStartResult.NeedsVpnConsent -> {
+                        val intent = consentIntentProvider?.invoke()
+                        if (intent == null) {
+                            _state.value =
+                                _state.value.copy(
+                                    message =
+                                        ScreenMessage(
+                                            HomeScreenMessageKey.TOGGLE_FAILED,
+                                            ScreenMessageTone.ERROR,
+                                        ),
+                                )
+                        } else {
+                            _events.tryEmit(HomeEvent.RequestVpnConsent(intent))
+                        }
+                    }
+                    is TunnelStartResult.Failed -> {
+                        _state.value =
+                            _state.value.copy(
+                                message = ScreenMessage(HomeScreenMessageKey.TOGGLE_FAILED, ScreenMessageTone.ERROR),
+                            )
+                    }
                 }
             }
+        }
+    }
+
+    /** The user accepted the system VPN dialog; restart the pending connect. */
+    fun onVpnConsentResult(granted: Boolean) {
+        if (granted) {
+            toggleTunnel()
+        } else {
+            _state.value =
+                _state.value.copy(
+                    message = ScreenMessage(HomeScreenMessageKey.CONSENT_DENIED, ScreenMessageTone.INFO),
+                )
         }
     }
 

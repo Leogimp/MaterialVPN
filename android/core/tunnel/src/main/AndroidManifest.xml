@@ -1,9 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Demo tunnel module manifest.
+  Tunnel module manifest.
 
-  This module is intentionally inert: it declares no permissions, services,
-  receivers, or providers, and must never reference VpnService, tun interfaces,
-  sockets, or foreground notifications. Real backend work belongs to a later wave.
+  The demo implementations in this module stay inert (no permissions, services,
+  receivers, or providers). The real engine (engine/ package) declares the
+  VpnService and the permissions it needs here; the entries are merged into the
+  consuming app manifest.
 -->
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <service
+            android:name="com.materialvpn.core.tunnel.engine.TunnelVpnService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

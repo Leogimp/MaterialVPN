@@ -37,6 +37,7 @@ class FakeConfigRepository(
     override val state: StateFlow<ConfigDataState> = mutableState
 
     var refreshSummary: RefreshSummary? = null
+
     /** When set, add calls fail with this [ConfigFailure] instead of mutating the library. */
     var addFailure: ConfigFailure? = null
     val addManualLinkCalls = mutableListOf<String>()

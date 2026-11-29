@@ -22,7 +22,8 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddConfigViewModelTest {
     /** A link that passes both [com.materialvpn.core.domain.util.ImportInputParser] and the fake's parser. */
-    private val validVlessLink = "vless://11111111-2222-3333-4444-555555555555@example.com:8443?security=none&type=tcp#TCP"
+    private val validVlessLink =
+        "vless://11111111-2222-3333-4444-555555555555@example.com:8443?security=none&type=tcp#TCP"
 
     @Before
     fun setupMain() {
@@ -129,7 +130,11 @@ class AddConfigViewModelTest {
             vm.onEvent(AddConfigEvent.InputChanged("vless://not-base64"))
             vm.onEvent(AddConfigEvent.ConfirmAdd)
             advanceUntilIdle()
-            assertEquals(AddConfigMessageKey.INVALID_PROFILE_LINK, vm.state.value.message?.key)
+            assertEquals(
+                AddConfigMessageKey.INVALID_PROFILE_LINK,
+                vm.state.value.message
+                    ?.key,
+            )
             assertEquals(0, repo.addManualLinkCalls.size)
         }
 }
