@@ -33,6 +33,18 @@ android {
         compose = true
     }
 
+    // Release distribution builds per-ABI APKs (arm64-v8a, armeabi-v7a) plus a
+    // universal one via `-PabiSplits`; day-to-day CI builds stay unsplit so
+    // the debug artifact name remains stable.
+    splits {
+        abi {
+            isEnable = providers.gradleProperty("abiSplits").isPresent
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = true
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

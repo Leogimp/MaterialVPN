@@ -63,14 +63,14 @@ jobs:
 
       - name: Verify Android build
         working-directory: android
-        run: bash ./gradlew --no-daemon spotlessCheck :core:domain:test :app:assembleRelease :app:lintRelease
+        run: bash ./gradlew --no-daemon spotlessCheck :core:domain:test :app:assembleRelease :app:lintRelease -PabiSplits
 
       - name: Decode release keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/material-vpn-release.jks"
 
-      - name: Sign release APK
+      - name: Sign release APKs
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -78,31 +78,38 @@ jobs:
           version="${GITHUB_REF_NAME#android-v}"
           build_tools="$ANDROID_HOME/build-tools/36.0.0"
           keystore="$RUNNER_TEMP/material-vpn-release.jks"
-          unsigned_apk="android/app/build/outputs/apk/release/app-release-unsigned.apk"
-          aligned_apk="$RUNNER_TEMP/material-vpn-aligned.apk"
-          signed_apk="android/dist/material-vpn-${version}-release.apk"
 
           mkdir -p android/dist
-          "$build_tools/zipalign" -f -p 4 "$unsigned_apk" "$aligned_apk"
-          "$build_tools/apksigner" sign \
-            --ks "$keystore" \
-            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
-            --key-pass env:ANDROID_KEY_PASSWORD \
-            --out "$signed_apk" \
-            "$aligned_apk"
+          for unsigned_apk in android/app/build/outputs/apk/release/*-release-unsigned.apk; do
+            # app-universal / app-arm64-v8a / app-armeabi-v7a
+            base="$(basename "$unsigned_apk" -release-unsigned.apk)"
+            variant="${base#app-}"
+            aligned_apk="$RUNNER_TEMP/${base}-aligned.apk"
+            signed_apk="android/dist/material-vpn-${version}-${variant}-release.apk"
 
-          "$build_tools/apksigner" verify --verbose --print-certs "$signed_apk"
-          "$build_tools/zipalign" -c -p 4 "$signed_apk"
+            "$build_tools/zipalign" -f -p 4 "$unsigned_apk" "$aligned_apk"
+            "$build_tools/apksigner" sign \
+              --ks "$keystore" \
+              --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+              --key-pass env:ANDROID_KEY_PASSWORD \
+              --out "$signed_apk" \
+              "$aligned_apk"
 
-          apk_version="$("$build_tools/aapt" dump badging "$signed_apk" | sed -n "s/^package: .* versionName='\([^']*\)'.*$/\1/p")"
-          if [[ "$apk_version" != "$version" ]]; then
-            echo "::error::Tag version '$version' does not match APK versionName '$apk_version'. Update android/app/build.gradle.kts before tagging."
-            exit 1
-          fi
+            "$build_tools/apksigner" verify --verbose --print-certs "$signed_apk"
+            "$build_tools/zipalign" -c -p 4 "$signed_apk"
+
+            apk_version="$("$build_tools/aapt" dump badging "$signed_apk" | sed -n "s/^package: .* versionName='\([^']*\)'.*$/\1/p")"
+            if [[ "$apk_version" != "$version" ]]; then
+              echo "::error::Tag version '$version' does not match APK versionName '$apk_version'. Update android/app/build.gradle.kts before tagging."
+              exit 1
+            fi
+          done
 
           (
             cd android/dist
-            sha256sum "material-vpn-${version}-release.apk" > "material-vpn-${version}-release.apk.sha256"
+            for apk in *.apk; do
+              sha256sum "$apk" > "$apk.sha256"
+            done
           )
 
       - name: Remove release keystore
@@ -114,10 +121,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#android-v}"
-          assets=(
-            "android/dist/material-vpn-${version}-release.apk"
-            "android/dist/material-vpn-${version}-release.apk.sha256"
-          )
+          assets=()
+          for apk in android/dist/*.apk; do
+            assets+=("$apk" "$apk.sha256")
+          done
 
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
@@ -129,6 +136,6 @@ jobs:
             gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
               --verify-tag \
               --title "Material VPN Android $version" \
-              --notes "Install the signed APK and verify it against the accompanying SHA-256 checksum. Android may require permission to install apps from your browser or file manager." \
+              --notes "Install the signed APK matching your device: arm64-v8a for modern phones, armeabi-v7a for older 32-bit devices, universal if unsure. Verify the download against the accompanying SHA-256 checksum. Android may require permission to install apps from your browser or file manager. If an older build is already installed, uninstall it first — installs are rejected when signatures differ." \
               "${prerelease_args[@]}"
           fi
