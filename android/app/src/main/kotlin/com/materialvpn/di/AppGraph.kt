@@ -28,6 +28,7 @@ class AppGraph(
                     tunnelController = container.tunnelController,
                     tunnelStatsSource = container.tunnelStatsSource,
                     consentIntentProvider = { container.realTunnelController?.consumeConsentIntent() },
+                    consentFlow = container.vpnConsentFlow,
                 )
             }
         }
@@ -40,6 +41,8 @@ class AppGraph(
                     tunnelController = container.tunnelController,
                     profilePinger = container.profilePinger,
                     settingsRepository = container.settingsRepository,
+                    consentIntentProvider = { container.realTunnelController?.consumeConsentIntent() },
+                    consentFlow = container.vpnConsentFlow,
                 )
             }
         }

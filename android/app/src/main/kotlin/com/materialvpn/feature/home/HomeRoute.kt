@@ -1,6 +1,5 @@
 package com.materialvpn.feature.home
 
-import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,12 +29,6 @@ fun HomeRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    // The system VPN consent dialog is launched from the composable and the
-    // outcome returns to the view model, which retries the pending connect.
-    val consentLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            viewModel.onVpnConsentResult(result.resultCode == Activity.RESULT_OK)
-        }
     val notificationPermissionRequested = rememberSaveable { mutableStateOf(false) }
     val notificationPermissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -72,7 +65,6 @@ fun HomeRoute(
         viewModel.events.collect { event ->
             when (event) {
                 HomeEvent.OpenConfigs -> onOpenConfigs()
-                is HomeEvent.RequestVpnConsent -> consentLauncher.launch(event.intent)
                 else -> Unit
             }
         }

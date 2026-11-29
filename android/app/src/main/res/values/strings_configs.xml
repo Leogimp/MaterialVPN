@@ -26,4 +26,6 @@
     <string name="configs_delete">Delete</string>
     <string name="configs_cancel">Cancel</string>
     <string name="configs_confirm">Confirm</string>
+    <string name="configs_consent_denied">VPN permission was not granted. Enable it to connect.</string>
+    <string name="configs_connect_failed">Connection failed. Check the profile and try again.</string>
 </resources>

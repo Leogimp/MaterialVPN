@@ -12,6 +12,7 @@ import com.materialvpn.core.domain.repository.ConfigRepository
 import com.materialvpn.core.domain.repository.ProfilePinger
 import com.materialvpn.core.domain.repository.SettingsRepository
 import com.materialvpn.core.domain.tunnel.TunnelController
+import com.materialvpn.core.domain.tunnel.TunnelStartResult
 import com.materialvpn.core.domain.tunnel.TunnelState
 import com.materialvpn.core.domain.usecase.PingProfilesUseCase
 import kotlinx.coroutines.Job
@@ -79,6 +80,7 @@ enum class ScreenMessageKey {
     PING_TIMEOUT,
     LOAD_FAILED,
     CONNECT_FAILED,
+    CONSENT_DENIED,
 }
 
 class ConfigsViewModel(
@@ -87,6 +89,8 @@ class ConfigsViewModel(
     profilePinger: ProfilePinger? = null,
     private val settingsRepository: SettingsRepository? = null,
     pingProfilesUseCase: PingProfilesUseCase? = null,
+    private val consentIntentProvider: (() -> android.content.Intent?)? = null,
+    private val consentFlow: com.materialvpn.platform.VpnConsentFlow? = null,
 ) : ViewModel() {
     constructor(
         configRepository: ConfigRepository,
@@ -170,7 +174,49 @@ class ConfigsViewModel(
                         // the node being connected.
                         configRepository.selectProfile(profile.id)
                         val settings = currentSettings()
-                        tunnelController.start(profile.profile, settings)
+                        when (val result = tunnelController.start(profile.profile, settings)) {
+                            is TunnelStartResult.Started -> Unit
+                            is TunnelStartResult.NeedsVpnConsent -> {
+                                // First connection: surface the system VPN
+                                // consent dialog; a grant retries the connect.
+                                val intent = consentIntentProvider?.invoke()
+                                if (intent == null || consentFlow == null) {
+                                    _state.value =
+                                        _state.value.copy(
+                                            message =
+                                                ScreenMessage(
+                                                    ScreenMessageKey.CONNECT_FAILED,
+                                                    ScreenMessageTone.ERROR,
+                                                ),
+                                        )
+                                } else {
+                                    consentFlow.launch(intent) { granted ->
+                                        if (granted) {
+                                            onEvent(ConfigsEvent.Connect(event.profileId))
+                                        } else {
+                                            _state.value =
+                                                _state.value.copy(
+                                                    message =
+                                                        ScreenMessage(
+                                                            ScreenMessageKey.CONSENT_DENIED,
+                                                            ScreenMessageTone.INFO,
+                                                        ),
+                                                )
+                                        }
+                                    }
+                                }
+                            }
+                            is TunnelStartResult.Failed -> {
+                                _state.value =
+                                    _state.value.copy(
+                                        message =
+                                            ScreenMessage(
+                                                ScreenMessageKey.CONNECT_FAILED,
+                                                ScreenMessageTone.ERROR,
+                                            ),
+                                    )
+                            }
+                        }
                     }
                 }
             is ConfigsEvent.RequestDelete -> {

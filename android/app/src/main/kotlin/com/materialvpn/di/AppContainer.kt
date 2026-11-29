@@ -19,6 +19,7 @@ import com.materialvpn.core.tunnel.engine.RealTunnelController
 import com.materialvpn.core.tunnel.engine.TunnelServiceCoordinator
 import com.materialvpn.platform.AndroidConfigImportSource
 import com.materialvpn.platform.ConfigImportSource
+import com.materialvpn.platform.VpnConsentFlow
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -74,4 +75,7 @@ class AppContainer(
     val importConfigUseCase: ImportConfigUseCase = ImportConfigUseCase(configRepository)
 
     val configImportSource: ConfigImportSource = AndroidConfigImportSource.fromContext(context)
+
+    /** Shared system VPN consent dialog coordinator for every connect path. */
+    val vpnConsentFlow: VpnConsentFlow = VpnConsentFlow()
 }

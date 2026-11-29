@@ -510,7 +510,8 @@ private fun messageText(msg: ScreenMessage): String =
         ScreenMessageKey.DELETE_FAILED -> stringResource(R.string.configs_delete_failed)
         ScreenMessageKey.PING_TIMEOUT -> stringResource(R.string.configs_latency_timeout)
         ScreenMessageKey.LOAD_FAILED -> stringResource(R.string.configs_failed)
-        ScreenMessageKey.CONNECT_FAILED -> stringResource(R.string.common_not_available)
+        ScreenMessageKey.CONNECT_FAILED -> stringResource(R.string.configs_connect_failed)
+        ScreenMessageKey.CONSENT_DENIED -> stringResource(R.string.configs_consent_denied)
     }
 
 /** Per-profile ping line: "42 ms", or "Timeout" for a failed probe. */

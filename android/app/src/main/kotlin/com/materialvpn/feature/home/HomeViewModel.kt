@@ -33,6 +33,7 @@ class HomeViewModel(
     private val tunnelStatsSource: TunnelStatsSource,
     private val clock: ElapsedTimeClock? = null,
     private val consentIntentProvider: (() -> Intent?)? = null,
+    private val consentFlow: com.materialvpn.platform.VpnConsentFlow? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState(tunnelMode = tunnelController.mode))
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
@@ -124,8 +125,6 @@ class HomeViewModel(
             HomeEvent.ToggleTunnel -> toggleTunnel()
             HomeEvent.OpenConfigs -> _events.tryEmit(HomeEvent.OpenConfigs)
             HomeEvent.DismissMessage -> _state.value = _state.value.copy(message = null)
-            // Consent launching happens through the events flow; nothing to do here.
-            is HomeEvent.RequestVpnConsent -> Unit
         }
     }
 
@@ -161,7 +160,7 @@ class HomeViewModel(
                     is TunnelStartResult.Started -> Unit
                     TunnelStartResult.NeedsVpnConsent -> {
                         val intent = consentIntentProvider?.invoke()
-                        if (intent == null) {
+                        if (intent == null || consentFlow == null) {
                             _state.value =
                                 _state.value.copy(
                                     message =
@@ -171,7 +170,7 @@ class HomeViewModel(
                                         ),
                                 )
                         } else {
-                            _events.tryEmit(HomeEvent.RequestVpnConsent(intent))
+                            consentFlow.launch(intent, ::onVpnConsentResult)
                         }
                     }
                     is TunnelStartResult.Failed -> {

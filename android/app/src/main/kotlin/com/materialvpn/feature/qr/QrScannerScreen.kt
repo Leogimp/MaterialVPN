@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.withResumed
 import com.materialvpn.R
 
 @Composable
@@ -97,6 +98,7 @@ fun QrScannerScreen(
 
     // First-ever ask: fire the system dialog straight away when the OS state
     // is not yet determined, instead of staging a rationale screen first.
+    // The launch waits for RESUMED so the dialog never opens mid-transition.
     LaunchedEffect(uiState.permissionState) {
         if (uiState.permissionState != QrPermissionState.Unknown) return@LaunchedEffect
         val granted =
@@ -104,7 +106,9 @@ fun QrScannerScreen(
                 PackageManager.PERMISSION_GRANTED
         val showedRationale = activity?.shouldShowRequestPermissionRationale(cameraPermission) == true
         if (!granted && !showedRationale) {
-            permissionLauncher.launch(cameraPermission)
+            lifecycleOwner.lifecycle.withResumed {
+                permissionLauncher.launch(cameraPermission)
+            }
         }
     }
 

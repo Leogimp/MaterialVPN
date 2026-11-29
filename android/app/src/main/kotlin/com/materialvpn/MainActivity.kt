@@ -1,9 +1,11 @@
 package com.materialvpn
 
+import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import com.materialvpn.ui.navigation.MaterialVpnApp
@@ -15,6 +17,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val appGraph = (application as MaterialVpnApplication).appGraph
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            appGraph.container.vpnConsentFlow.onLauncherResult(result.resultCode == Activity.RESULT_OK)
+        }
         setContent {
             MaterialVpnTheme {
                 val windowSizeClass = calculateWindowSizeClass(this)
