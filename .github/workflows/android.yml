@@ -72,9 +72,12 @@ jobs:
           go-version: "1.26.11"
 
       # Hosted runners ship a preinstalled Android SDK; only the libbox build
-      # inputs (API 24 platform, build tools) are missing.
+      # inputs (API 24 platform, build tools) are missing. sdkmanager is not
+      # on PATH by default — it lives under $ANDROID_HOME/cmdline-tools.
       - name: Install Android platform and build tools
-        run: sdkmanager --install "platforms;android-24" "build-tools;34.0.0"
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-24" "build-tools;34.0.0"
 
       - name: Set up Android NDK 27.1.12297006
         id: ndk
