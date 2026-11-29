@@ -164,16 +164,20 @@ class ConfigsViewModel(
                         _state.value.groups
                             .flatMap { it.profiles }
                             .firstOrNull { it.id == event.profileId }
-                    val settings = currentSettings()
                     if (profile != null) {
+                        // Desktop parity (ConnectNodeCommand): connecting a row
+                        // also makes it the selected profile, so Home reflects
+                        // the node being connected.
+                        configRepository.selectProfile(profile.id)
+                        val settings = currentSettings()
                         tunnelController.start(profile.profile, settings)
                     }
                 }
             is ConfigsEvent.RequestDelete -> {
-                val profile =
-                    _state.value.groups
-                        .flatMap { it.profiles }
-                        .firstOrNull { it.id == event.profileId }
+                // Desktop parity: the row's delete button removes the profile
+                // right away; the only guard is an active tunnel, reported
+                // through the status message. The ConfirmDelete/CancelDelete
+                // contract is kept, but no dialog is opened.
                 if (_state.value.tunnelActive) {
                     _state.value =
                         _state.value.copy(
@@ -184,7 +188,25 @@ class ConfigsViewModel(
                                 ),
                         )
                 } else {
-                    _state.value = _state.value.copy(pendingDeleteProfile = profile)
+                    val profile =
+                        _state.value.groups
+                            .flatMap { it.profiles }
+                            .firstOrNull { it.id == event.profileId }
+                    if (profile != null) {
+                        viewModelScope.launch {
+                            val ok = configRepository.deleteProfile(profile.id)
+                            if (!ok) {
+                                _state.value =
+                                    _state.value.copy(
+                                        message =
+                                            ScreenMessage(
+                                                ScreenMessageKey.DELETE_FAILED,
+                                                ScreenMessageTone.ERROR,
+                                            ),
+                                    )
+                            }
+                        }
+                    }
                 }
             }
             ConfigsEvent.ConfirmDelete ->

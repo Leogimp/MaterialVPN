@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 fun ConfigsRoute(
     viewModel: ConfigsViewModel = viewModel(),
     onAddConfig: () -> Unit = {},
+    onConnectToProfile: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     ConfigsScreen(
@@ -16,6 +17,18 @@ fun ConfigsRoute(
         onEvent = { event ->
             when (event) {
                 ConfigsEvent.AddConfig -> onAddConfig()
+                is ConfigsEvent.Connect -> {
+                    // Navigate optimistically to Home only when the tapped
+                    // profile is actually present; when it is not, the
+                    // view-model keeps its existing failure behavior and no
+                    // navigation happens.
+                    val profileExists =
+                        state.groups.any { group ->
+                            group.profiles.any { it.id == event.profileId }
+                        }
+                    viewModel.onEvent(event)
+                    if (profileExists) onConnectToProfile()
+                }
                 else -> viewModel.onEvent(event)
             }
         },

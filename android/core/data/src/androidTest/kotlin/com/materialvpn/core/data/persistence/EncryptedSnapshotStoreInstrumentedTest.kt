@@ -17,6 +17,7 @@ import com.materialvpn.core.domain.model.VlessProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -114,6 +115,26 @@ class EncryptedSnapshotStoreInstrumentedTest {
         }
 
     @Test
+    fun freshCipherInstanceStillUsesKeystoreGeneratedIv() =
+        runBlocking {
+            val plaintext = "per-call-iv".encodeToByteArray()
+            val first = cipher.encrypt(plaintext, SNAPSHOT_SCHEMA_VERSION) as SnapshotEncryptResult.Success
+            // A brand-new cipher instance must also let the keystore generate the
+            // IV (no caller nonce and no per-instance IV reuse).
+            val second =
+                AesGcmSnapshotCipher(keyProvider)
+                    .encrypt(plaintext, SNAPSHOT_SCHEMA_VERSION) as SnapshotEncryptResult.Success
+
+            assertNotEquals(
+                first.envelope.slice(9 until 9 + EnvelopeCodec.IV_BYTES).toList(),
+                second.envelope.slice(9 until 9 + EnvelopeCodec.IV_BYTES).toList(),
+            )
+            val decrypted = cipher.decrypt(second.envelope)
+            assertTrue(decrypted is SnapshotDecryptResult.Success)
+            assertTrue(plaintext.contentEquals((decrypted as SnapshotDecryptResult.Success).plaintext))
+        }
+
+    @Test
     fun tamperingFailsAuthentication() =
         runBlocking {
             val envelope =
@@ -134,13 +155,16 @@ class EncryptedSnapshotStoreInstrumentedTest {
     @Test
     fun missingKeyFailsClosedWithKeyInvalidated() =
         runBlocking {
+            // A well-formed envelope is required so decoding passes the header
+            // checks and actually reaches the key provider, which must fail closed.
+            val sealed =
+                cipher.encrypt("x".encodeToByteArray(), SNAPSHOT_SCHEMA_VERSION) as SnapshotEncryptResult.Success
             val throwingProvider = SnapshotKeyProvider { throw SnapshotKeyException("no key") }
             val failingCipher = AesGcmSnapshotCipher(throwingProvider)
-            val envelope = ByteArray(EnvelopeCodec.HEADER_BYTES + 32)
 
             assertEquals(
                 SnapshotDecryptResult.Failure(SnapshotStoreError.KEY_INVALIDATED),
-                failingCipher.decrypt(envelope),
+                failingCipher.decrypt(sealed.envelope),
             )
             assertEquals(
                 SnapshotEncryptResult.Failure(SnapshotStoreError.KEY_INVALIDATED),
@@ -179,12 +203,27 @@ class EncryptedSnapshotStoreInstrumentedTest {
             assertEquals(SnapshotLoadResult.Data(snapshot), store.load())
         }
 
+    /** A store on the default snapshot file whose scope is cancelled by the caller. */
+    private fun defaultFileStore(): Pair<AppDataStore, CoroutineScope> {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        return DataModule.snapshotStore(
+            context = context,
+            applicationScope = scope,
+            fileName = DataModule.SNAPSHOT_FILE_NAME,
+        ) to scope
+    }
+
     @Test
     fun ciphertextLacksPlaintextSecrets() =
         runBlocking {
-            val store = uniqueStore("datastore/it_plaintext_leak")
-            store.write(secretSnapshot())
-
+            val snapshotFile = File(context.filesDir, DataModule.SNAPSHOT_FILE_NAME)
+            snapshotFile.delete()
+            val (store, scope) = defaultFileStore()
+            try {
+                store.write(secretSnapshot())
+            } finally {
+                scope.cancel()
+            }
             // Every file under the app-private datastore directory must be opaque.
             val datastoreDir = File(context.filesDir, "datastore")
             val secrets =
@@ -204,7 +243,6 @@ class EncryptedSnapshotStoreInstrumentedTest {
                 secrets.forEach { secret -> assertFalse("Leaked: $secret in ${file.name}", text.contains(secret)) }
             }
 
-            val snapshotFile = File(context.filesDir, DataModule.SNAPSHOT_FILE_NAME)
             assertTrue(snapshotFile.exists())
             assertTrue(snapshotFile.length() > EnvelopeCodec.HEADER_BYTES)
             assertTrue(snapshotFile.readBytes().copyOfRange(0, 4).decodeToString() == "MVPN")
@@ -213,16 +251,23 @@ class EncryptedSnapshotStoreInstrumentedTest {
     @Test
     fun persistedCiphertextRecoversWithoutInMemoryState() =
         runBlocking {
-            val store = uniqueStore("datastore/it_recovery")
+            val snapshotFile = File(context.filesDir, DataModule.SNAPSHOT_FILE_NAME)
+            snapshotFile.delete()
+            val (store, scope) = defaultFileStore()
             val snapshot = secretSnapshot()
-            store.write(snapshot)
+            try {
+                store.write(snapshot)
+            } finally {
+                scope.cancel()
+            }
 
             // Simulates process recreation: no cached snapshot, only the file and
-            // the KeyStore key. Decrypt straight from disk.
-            val snapshotFile = File(context.filesDir, DataModule.SNAPSHOT_FILE_NAME)
+            // the KeyStore key. Decrypt straight from disk. The store encrypts
+            // with the production key alias, so decrypt with the same alias.
             val envelope = snapshotFile.readBytes()
-            val decrypted = cipher.decrypt(envelope)
-            assertTrue(decrypted is SnapshotDecryptResult.Success)
+            val storeCipher = AesGcmSnapshotCipher(AndroidKeyStoreKeyProvider())
+            val decrypted = storeCipher.decrypt(envelope)
+            assertTrue("decrypt result=$decrypted", decrypted is SnapshotDecryptResult.Success)
 
             val json = Json { encodeDefaults = true }
             val decoded =

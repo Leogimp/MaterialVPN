@@ -37,6 +37,8 @@ class FakeConfigRepository(
     override val state: StateFlow<ConfigDataState> = mutableState
 
     var refreshSummary: RefreshSummary? = null
+    /** When set, add calls fail with this [ConfigFailure] instead of mutating the library. */
+    var addFailure: ConfigFailure? = null
     val addManualLinkCalls = mutableListOf<String>()
     val addSubscriptionCalls = mutableListOf<Pair<String, String>>()
     val deleteProfileCalls = mutableListOf<ProfileId>()
@@ -50,6 +52,7 @@ class FakeConfigRepository(
     override suspend fun addManualLink(link: String): ConfigMutationResult {
         return mutex.withLock {
             addManualLinkCalls += link
+            addFailure?.let { return@withLock ConfigMutationResult.Failure(it) }
             val parsed = VlessParser.parse(link)
             val profile =
                 (parsed as? VlessParseResult.Success)?.profile
@@ -96,6 +99,7 @@ class FakeConfigRepository(
     ): ConfigMutationResult {
         return mutex.withLock {
             addSubscriptionCalls += name to url
+            addFailure?.let { return@withLock ConfigMutationResult.Failure(it) }
             val request = ImportInputParser.parse(url, ImportTextMode.MANUAL)
             if (request !is ImportRequest.SubscriptionUrl) {
                 return@withLock ConfigMutationResult.Failure(ConfigFailure.INVALID_SUBSCRIPTION_URL)

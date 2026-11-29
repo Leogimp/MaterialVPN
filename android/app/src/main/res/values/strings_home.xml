@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="home_title">Home</string>
-    <string name="home_status_disconnected">Disconnected</string>
-    <string name="home_status_connected">Connected</string>
+    <!-- State-driven header labels, matching the Windows client -->
+    <string name="home_header_idle">Material VPN</string>
+    <string name="home_header_connecting">Establishing Connection</string>
+    <string name="home_header_connected">Connection Established</string>
+    <string name="home_header_failed">Connection Failed</string>
+    <!-- Large display copy, matching the Windows StatusDisplay per tunnel state -->
+    <string name="home_status_disconnected">Off</string>
+    <string name="home_status_connected">Protected</string>
     <string name="home_status_connecting">Connecting</string>
     <string name="home_status_preparing">Preparing</string>
     <string name="home_status_reconnecting">Reconnecting</string>
-    <string name="home_status_stopping">Stopping</string>
-    <string name="home_status_error">Connection failed</string>
-    <string name="home_status_revoked">Revoked</string>
-    <string name="home_demo_badge">Demo</string>
-    <string name="home_simulated_notice">Simulated connection; no traffic is routed</string>
+    <string name="home_status_stopping">Disconnecting</string>
+    <string name="home_status_error">Error</string>
+    <string name="home_status_revoked">Permission revoked</string>
     <string name="home_current_config">Current config</string>
     <string name="home_no_config">No config selected</string>
     <string name="home_download">Download</string>
@@ -19,5 +22,7 @@
     <string name="home_disconnect">Disconnect</string>
     <string name="home_orb_state">Tunnel state: %1$s</string>
     <string name="home_latency">Latency: %1$s</string>
+    <string name="home_latency_unknown">--ms</string>
     <string name="home_message_no_selection">Select a config first</string>
+    <string name="home_message_toggle_failed">Connection failed</string>
 </resources>

@@ -12,9 +12,8 @@
     <string name="common_profile_connect_description">Connect to %1$s</string>
     <string name="common_profile_delete_description">Delete %1$s</string>
 
-    <!-- Demo mode uses the same disclosure wherever tunnel state is shown. -->
+    <!-- Demo mode badge shown wherever tunnel state is displayed. -->
     <string name="common_demo">Demo</string>
-    <string name="common_demo_connection_notice">Simulated connection; no traffic is routed</string>
 
     <!-- Unit labels are supplied to DataFormat so numbers and units stay localized. -->
     <string name="common_unit_byte" translatable="false">B</string>

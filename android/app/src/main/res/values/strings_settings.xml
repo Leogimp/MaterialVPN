@@ -1,20 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Settings</string>
+    <string name="settings_interface">Interface</string>
     <string name="settings_mtu_label">MTU</string>
     <string name="settings_mtu_error">MTU must be between 128 and 10000.</string>
     <string name="settings_stack_label">TUN stack</string>
-    <string name="settings_stack_system">System</string>
-    <string name="settings_stack_gvisor">gVisor</string>
-    <string name="settings_stack_mixed">Mixed</string>
+    <string name="settings_stack_system">system</string>
+    <string name="settings_stack_gvisor">gvisor</string>
+    <string name="settings_stack_mixed">mixed</string>
     <string name="settings_save">Save</string>
     <string name="settings_saving">Saving…</string>
     <string name="settings_saved">Settings saved. They apply on the next connection.</string>
     <string name="settings_save_failed">Could not save settings.</string>
     <string name="settings_load_failed">Could not load settings.</string>
     <string name="settings_about_title">About</string>
-    <string name="settings_version">Version: %1$s</string>
-    <string name="settings_data_directory">Data directory: %1$s</string>
+    <string name="settings_about_app">App</string>
+    <string name="settings_about_data_folder">Data folder</string>
     <string name="settings_tunnel_mode">Tunnel mode: %1$s</string>
     <string name="settings_demo_engine_title">Demo engine</string>
     <string name="settings_demo_engine_body">This app uses a demo tunnel engine. It simulates connection state and traffic without routing real traffic or starting a VPN.</string>

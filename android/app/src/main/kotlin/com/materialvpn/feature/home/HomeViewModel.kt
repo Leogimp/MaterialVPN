@@ -59,6 +59,16 @@ class HomeViewModel(
                         tunnelMode = tunnelController.mode,
                         currentProfileName = profileName,
                         latencyMs = latency,
+                        // a stale "connection failed" toast is outdated once a
+                        // retry actually establishes the tunnel
+                        message =
+                            if (tunnelState == TunnelState.CONNECTED &&
+                                _state.value.message?.key == HomeScreenMessageKey.TOGGLE_FAILED
+                            ) {
+                                null
+                            } else {
+                                _state.value.message
+                            },
                     )
                 observeStats(session)
             }
@@ -123,6 +133,11 @@ class HomeViewModel(
                     return@launch
                 }
                 val settings = currentSettings()
+                // starting from ERROR or REVOKED fails until reset: clear the
+                // tunnel first so a retry actually works
+                if (currentState == TunnelState.ERROR || currentState == TunnelState.REVOKED) {
+                    tunnelController.reset()
+                }
                 val result = tunnelController.start(selected.profile, settings)
                 if (result is com.materialvpn.core.domain.tunnel.TunnelStartResult.Failed) {
                     _state.value =

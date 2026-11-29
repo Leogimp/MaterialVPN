@@ -1,29 +1,26 @@
 package com.materialvpn.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,14 +30,26 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.materialvpn.R
 import com.materialvpn.ui.theme.Dimens
+import com.materialvpn.ui.theme.VpnPillShape
 
 /**
- * A selectable profile with explicit Connect and Delete actions. Selection uses
- * a tonal fill, border, icon, and accessibility state rather than color alone.
+ * A selectable profile tile in the app's seamless Material 3 style: one flat
+ * tonal surface with no border and no shadow, matching the other cards in the
+ * app. The whole tile selects; selection is signaled by the card background
+ * itself — unselected cards use surfaceContainer, selected cards step up to
+ * the slightly brighter surfaceContainerHighest — with no trailing check
+ * icon and no saturated fill or outline.
+ *
+ * Layout follows the M3 list-item pattern: a header row (icon, name, protocol,
+ * host) plus a footer row holding the latency pill and two compact icon
+ * actions, Connect and Delete, both at the 48 dp touch target. The Connect
+ * action promotes from tonal to primary-filled while the tile is selected, so
+ * the selected tile reads as "ready to connect".
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileTile(
     title: String,
@@ -51,6 +60,7 @@ fun ProfileTile(
     onConnect: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    host: String = "",
 ) {
     val selectedState =
         stringResource(
@@ -59,8 +69,6 @@ fun ProfileTile(
     val selectDescription = stringResource(R.string.common_profile_select_description, title)
     val connectDescription = stringResource(R.string.common_profile_connect_description, title)
     val deleteDescription = stringResource(R.string.common_profile_delete_description, title)
-    val selectedContainer = MaterialTheme.colorScheme.secondaryContainer
-    val selectedContent = MaterialTheme.colorScheme.onSecondaryContainer
 
     Card(
         modifier =
@@ -77,96 +85,135 @@ fun ProfileTile(
         shape = MaterialTheme.shapes.large,
         colors =
             CardDefaults.cardColors(
-                containerColor = if (selected) selectedContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-                contentColor = if (selected) selectedContent else MaterialTheme.colorScheme.onSurface,
+                containerColor =
+                    if (selected) {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    },
+                contentColor = MaterialTheme.colorScheme.onSurface,
             ),
-        border = if (selected) BorderStroke(Dimens.OutlineWidth, MaterialTheme.colorScheme.primary) else null,
         elevation = CardDefaults.cardElevation(defaultElevation = Dimens.ElevationNone),
     ) {
         Column(
             modifier = Modifier.padding(Dimens.CardPadding),
             verticalArrangement = Arrangement.spacedBy(Dimens.CardContentGap),
         ) {
+            // Header: icon, identity.
             Row(
-                horizontalArrangement = Arrangement.spacedBy(Dimens.CardGap),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.CardContentGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 VpnIconTile(
                     icon = Icons.Rounded.Lock,
-                    containerColor =
-                        if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        },
-                    contentColor =
-                        if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 )
                 Column(
                     modifier = Modifier.weight(1F),
                     verticalArrangement = Arrangement.spacedBy(Dimens.TightGap),
                 ) {
-                    Text(text = title, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     if (subtitle.isNotEmpty()) {
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (latencyText.isNotEmpty()) {
+                    if (host.isNotEmpty()) {
                         Text(
-                            text = latencyText,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = host,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-                }
-                if (selected) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(Dimens.IconSize),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                } else {
-                    Spacer(Modifier.size(Dimens.IconSize))
                 }
             }
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
+            // Footer: latency pill at the start, compact actions at the end.
+            Row(
                 horizontalArrangement = Arrangement.spacedBy(Dimens.InlineGap),
-                verticalArrangement = Arrangement.spacedBy(Dimens.InlineGap),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                FilledTonalButton(
-                    onClick = onConnect,
-                    modifier =
-                        Modifier
-                            .heightIn(min = Dimens.MinTouchTarget)
-                            .semantics { contentDescription = connectDescription },
-                ) {
-                    Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null)
-                    Spacer(Modifier.size(Dimens.InlineGap))
-                    Text(stringResource(R.string.common_connect))
+                if (latencyText.isNotEmpty()) {
+                    LatencyPill(text = latencyText)
                 }
-                OutlinedButton(
+                Spacer(modifier = Modifier.weight(1F))
+                if (selected) {
+                    FilledIconButton(
+                        onClick = onConnect,
+                        modifier =
+                            Modifier
+                                .size(Dimens.MinTouchTarget)
+                                .semantics { contentDescription = connectDescription },
+                        colors =
+                            IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                    ) {
+                        Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null)
+                    }
+                } else {
+                    FilledTonalIconButton(
+                        onClick = onConnect,
+                        modifier =
+                            Modifier
+                                .size(Dimens.MinTouchTarget)
+                                .semantics { contentDescription = connectDescription },
+                    ) {
+                        Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null)
+                    }
+                }
+                IconButton(
                     onClick = onDelete,
-                    modifier =
-                        Modifier
-                            .heightIn(min = Dimens.MinTouchTarget)
-                            .semantics { contentDescription = deleteDescription },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.semantics { contentDescription = deleteDescription },
                 ) {
-                    Icon(imageVector = Icons.Rounded.Delete, contentDescription = null)
-                    Spacer(Modifier.size(Dimens.InlineGap))
-                    Text(stringResource(R.string.common_delete))
+                    Icon(
+                        imageVector = Icons.Rounded.Delete,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
         }
+    }
+}
+
+/** Compact pill for the per-profile ping result; error-toned on a timeout. */
+@Composable
+private fun LatencyPill(text: String) {
+    val timedOut = text == stringResource(R.string.configs_latency_timeout)
+    Surface(
+        shape = VpnPillShape,
+        color =
+            if (timedOut) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHighest
+            },
+        contentColor =
+            if (timedOut) {
+                MaterialTheme.colorScheme.onErrorContainer
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
     }
 }

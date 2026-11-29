@@ -58,25 +58,42 @@ class SettingsViewModel(
 
     fun onEvent(event: SettingsEvent) {
         when (event) {
-            is SettingsEvent.MtuChanged ->
-                _state.update { current ->
-                    current.copy(mtuText = event.value, mtuError = !isValidMtu(event.value))
-                }
+            is SettingsEvent.MtuChanged -> onMtuChanged(event.value)
             is SettingsEvent.StackChanged -> _state.update { it.copy(selectedStack = event.stack) }
             SettingsEvent.Save -> save()
             SettingsEvent.DismissMessage -> _state.update { it.copy(message = null) }
         }
     }
 
+    private fun onMtuChanged(value: String) {
+        // The field accepts at most five digits, matching the Windows entry box.
+        val text = value.take(MTU_INPUT_MAX_LENGTH)
+        _state.update { current ->
+            current.copy(mtuText = text, mtuError = !isValidMtu(text))
+        }
+    }
+
     private fun save() {
         val current = _state.value
-        if (current.isSaving || current.mtuError) return
-        val mtu = current.mtuText.toIntOrNull() ?: return
-        if (mtu !in SettingsValidator.MIN_MTU..SettingsValidator.MAX_MTU) return
+        if (current.isSaving) return
+        // Windows parity: a blank or out-of-range value never blocks the save,
+        // it falls back to the default MTU; the field shows what was stored.
+        val mtu =
+            current.mtuText
+                .toIntOrNull()
+                ?.takeIf { it in SettingsValidator.MIN_MTU..SettingsValidator.MAX_MTU }
+                ?: SettingsValidator.DEFAULT_MTU
         saveJob?.cancel()
         saveJob =
             viewModelScope.launch {
-                _state.update { it.copy(isSaving = true, message = null) }
+                _state.update {
+                    it.copy(
+                        isSaving = true,
+                        message = null,
+                        mtuText = mtu.toString(),
+                        mtuError = false,
+                    )
+                }
                 val result = settingsRepository.save(AppSettings(mtu = mtu, tunStack = _state.value.selectedStack))
                 _state.update { saved ->
                     saved.copy(
@@ -103,3 +120,6 @@ private fun isValidMtu(text: String): Boolean {
     val value = text.toIntOrNull() ?: return false
     return value in SettingsValidator.MIN_MTU..SettingsValidator.MAX_MTU
 }
+
+/** The MTU field accepts at most five digits, like the Windows entry box. */
+private const val MTU_INPUT_MAX_LENGTH = 5

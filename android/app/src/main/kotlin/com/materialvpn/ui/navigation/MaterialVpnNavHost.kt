@@ -65,6 +65,11 @@ fun MaterialVpnNavHost(
             ConfigsRoute(
                 viewModel = viewModel(factory = appGraph.configsViewModelFactory),
                 onAddConfig = { navController.navigate(ModalDestination.ADD_CONFIG.route) },
+                // The per-profile Connect action starts the tunnel through the
+                // shared ConfigsViewModel and jumps to Home, which reflects the
+                // connecting/connected/error states. Saved-state navigation
+                // keeps the Configs tab (and its in-flight work) alive.
+                onConnectToProfile = { navController.navigateToTopLevel(TopLevelDestination.HOME) },
             )
         }
         composable(TopLevelDestination.STATS.route) {

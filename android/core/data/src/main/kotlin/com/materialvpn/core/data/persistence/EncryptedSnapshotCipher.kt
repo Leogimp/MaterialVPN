@@ -1,7 +1,6 @@
 package com.materialvpn.core.data.persistence
 
 import java.security.GeneralSecurityException
-import java.security.SecureRandom
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
@@ -185,8 +184,6 @@ internal object EnvelopeCodec {
 class AesGcmSnapshotCipher(
     private val keyProvider: SnapshotKeyProvider,
 ) : EncryptedSnapshotCipher {
-    private val random = SecureRandom()
-
     override suspend fun encrypt(
         plaintext: ByteArray,
         schemaVersion: Int,
@@ -200,19 +197,33 @@ class AesGcmSnapshotCipher(
             } catch (_: SnapshotKeyException) {
                 return SnapshotEncryptResult.Failure(SnapshotStoreError.KEY_INVALIDATED)
             }
-        val iv = ByteArray(EnvelopeCodec.IV_BYTES).also(random::nextBytes)
         val aad = EnvelopeCodec.associatedData(EnvelopeCodec.FORMAT_VERSION, schemaVersion)
-        val ciphertext =
+        val cipher =
             try {
-                Cipher
-                    .getInstance(TRANSFORMATION)
-                    .apply {
-                        init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(EnvelopeCodec.TAG_BITS, iv))
-                        updateAAD(aad)
-                    }.doFinal(plaintext)
+                Cipher.getInstance(TRANSFORMATION)
             } catch (_: GeneralSecurityException) {
                 return SnapshotEncryptResult.Failure(SnapshotStoreError.IO_ERROR)
             }
+        val ciphertext =
+            try {
+                cipher.apply {
+                    // No GCMParameterSpec here: the cipher generates the IV itself.
+                    // AndroidKeyStore keys created with
+                    // setRandomizedEncryptionRequired(true) reject caller-supplied
+                    // nonces with CallerNonceProhibited, so encryption must let the
+                    // keystore pick a fresh random IV.
+                    init(Cipher.ENCRYPT_MODE, key)
+                    updateAAD(aad)
+                }.doFinal(plaintext)
+            } catch (_: GeneralSecurityException) {
+                return SnapshotEncryptResult.Failure(SnapshotStoreError.IO_ERROR)
+            }
+        // A null IV cannot be encoded into the envelope, so fail closed with a
+        // typed error instead of persisting an unusable snapshot.
+        val iv = cipher.iv ?: return SnapshotEncryptResult.Failure(SnapshotStoreError.IO_ERROR)
+        if (iv.size != EnvelopeCodec.IV_BYTES) {
+            return SnapshotEncryptResult.Failure(SnapshotStoreError.IO_ERROR)
+        }
         return SnapshotEncryptResult.Success(EnvelopeCodec.encode(schemaVersion, iv, ciphertext))
     }
 

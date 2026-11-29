@@ -1,28 +1,29 @@
 package com.materialvpn.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 
+/**
+ * App theme. The static purple palette is the visual baseline: the dark scheme
+ * mirrors the Windows shell (Theme.xaml) so both platforms render identically.
+ *
+ * The app is dark-only for visual parity with the Windows frontend, so
+ * `darkTheme` defaults to `true` instead of following the system setting —
+ * a light system theme must never switch the app onto the light palette.
+ * Pass `darkTheme = false` explicitly (previews/debug only) to opt into
+ * `LightColors`.
+ *
+ * Material You dynamic color is intentionally disabled — the `dynamicColor`
+ * parameter is kept for source compatibility with existing callers but is
+ * ignored, so `DarkColors`/`LightColors` always apply.
+ */
 @Composable
 fun MaterialVpnTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    darkTheme: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
-    val colorScheme =
-        when {
-            dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            }
-            darkTheme -> DarkColors
-            else -> LightColors
-        }
+    val colorScheme = if (darkTheme) DarkColors else LightColors
 
     MaterialTheme(
         colorScheme = colorScheme,

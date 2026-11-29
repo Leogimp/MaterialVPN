@@ -4,20 +4,17 @@
     <string name="stats_session_time">Session time</string>
     <string name="stats_downloaded">Downloaded</string>
     <string name="stats_uploaded">Uploaded</string>
-    <string name="stats_download_speed">Download speed</string>
-    <string name="stats_upload_speed">Upload speed</string>
     <string name="stats_current_profile">Current config</string>
     <string name="stats_latency">Latency</string>
-    <string name="stats_library_count">Library profiles</string>
-    <plurals name="stats_library_count_plural">
-        <item quantity="one">%d profile</item>
-        <item quantity="other">%d profiles</item>
+    <string name="stats_latency_unknown" translatable="false">--ms</string>
+    <string name="stats_library">Library</string>
+    <plurals name="stats_library_configs">
+        <item quantity="one">%d config</item>
+        <item quantity="other">%d configs</item>
     </plurals>
     <string name="stats_status_idle">Idle</string>
     <string name="stats_status_available">Available</string>
     <string name="stats_status_unavailable">Unavailable</string>
-    <string name="stats_simulated">Simulated</string>
     <string name="stats_simulated_connection">Simulated counters</string>
     <string name="stats_not_connected">Not connected</string>
-    <string name="stats_na">Not available</string>
 </resources>

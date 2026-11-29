@@ -8,26 +8,31 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import com.materialvpn.R
-import com.materialvpn.core.domain.tunnel.TunnelMode
 import com.materialvpn.core.domain.tunnel.TunnelState
 import com.materialvpn.ui.components.MetricCard
-import com.materialvpn.ui.components.StatusBadge
-import com.materialvpn.ui.components.StatusTone
 import com.materialvpn.ui.components.VpnCard
-import com.materialvpn.ui.components.VpnScreenHeader
+import com.materialvpn.ui.components.VpnIconTile
+import com.materialvpn.ui.format.DataFormat
 import com.materialvpn.ui.format.rememberDataFormat
 import com.materialvpn.ui.theme.Dimens
 
@@ -38,8 +43,15 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val dataFormat = rememberDataFormat()
+    // Connect presses re-roll the decorative edge curls (a fresh random pair,
+    // like Windows); disconnect presses must NOT re-roll, so the retract
+    // animates the exact pair currently on screen back into its edges.
+    var curlGeneration by remember { mutableIntStateOf(0) }
     Box(modifier = modifier.fillMaxSize()) {
-        EdgeCurls(tunnelState = state.tunnelState)
+        EdgeCurls(
+            tunnelState = state.tunnelState,
+            generation = curlGeneration,
+        )
         Column(
             modifier =
                 Modifier
@@ -47,63 +59,52 @@ fun HomeScreen(
                     .padding(Dimens.ScreenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(Dimens.CardContentGap),
         ) {
-            VpnScreenHeader(title = stringResource(R.string.home_title))
-            if (state.tunnelMode == TunnelMode.DEMO) {
-                StatusBadge(
-                    text = stringResource(R.string.home_demo_badge),
-                    tone = StatusTone.NEUTRAL,
-                )
-            }
+            StateHeader(state = state.tunnelState)
+            // The orb block claims all free vertical space between the status
+            // header and the bottom-anchored cards, so the status stays at the
+            // top and the orb floats in the upper-center of the screen.
             Box(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(vertical = Dimens.CardPadding),
+                        .weight(1f),
                 contentAlignment = Alignment.Center,
             ) {
-                val orbDescription = stringResource(R.string.home_orb_state, statusText(state.tunnelState))
-                OrbVisual(
-                    tunnelState = state.tunnelState,
-                    contentDescription = orbDescription,
-                    onClick = { onEvent(HomeEvent.ToggleTunnel) },
-                )
-            }
-            Text(
-                text = statusText(state.tunnelState),
-                style = MaterialTheme.typography.titleMedium,
-                modifier =
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            if (state.tunnelMode == TunnelMode.DEMO && state.tunnelState == TunnelState.CONNECTED) {
-                Text(
-                    text = stringResource(R.string.common_demo_connection_notice),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
-            }
-            VpnCard(
-                onClick = { onEvent(HomeEvent.OpenConfigs) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = stringResource(R.string.home_current_config),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = state.currentProfileName ?: stringResource(R.string.home_no_config),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                if (state.latencyMs != null) {
-                    Text(
-                        text = stringResource(R.string.home_latency, dataFormat.formatLatency(state.latencyMs)),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .padding(vertical = Dimens.CardPadding),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val status = stringResource(statusText(state.tunnelState))
+                        val orbDescription = stringResource(R.string.home_orb_state, status)
+                        val orbActionLabel =
+                            stringResource(
+                                if (state.tunnelState.togglesOff()) R.string.home_disconnect else R.string.home_connect,
+                            )
+                        OrbVisual(
+                            tunnelState = state.tunnelState,
+                            contentDescription = orbDescription,
+                            onClickLabel = orbActionLabel,
+                            onClick = {
+                                // only a press that connects rolls a new pair;
+                                // a disconnect retracts the visible curls
+                                if (!state.tunnelState.togglesOff()) curlGeneration++
+                                onEvent(HomeEvent.ToggleTunnel)
+                            },
+                        )
+                    }
                 }
             }
+            // Bottom-anchored group: current config plus the speed metric
+            // cards, horizontally centered within the screen padding and kept
+            // above the bottom navigation by the surrounding scaffold.
+            CurrentConfigCard(
+                state = state,
+                dataFormat = dataFormat,
+                onOpenConfigs = { onEvent(HomeEvent.OpenConfigs) },
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Dimens.CardContentGap),
@@ -123,7 +124,7 @@ fun HomeScreen(
             }
             state.message?.let { message ->
                 Text(
-                    text = messageText(message),
+                    text = stringResource(messageText(message)),
                     color =
                         if (message.tone == ScreenMessageTone.ERROR) {
                             MaterialTheme.colorScheme.error
@@ -137,22 +138,125 @@ fun HomeScreen(
     }
 }
 
+/**
+ * State-driven home header, matching the Windows client: a small label above a
+ * large display line ("Material VPN / Off", "Establishing Connection /
+ * Connecting", "Connection Established / Protected", "Connection Failed /
+ * Error"). Extra Android tunnel states keep their own copy. The display is
+ * primary while connected, error-toned on failure, and announced politely.
+ */
 @Composable
-private fun statusText(state: TunnelState): String =
+private fun StateHeader(
+    state: TunnelState,
+    modifier: Modifier = Modifier,
+) {
+    val displayColor =
+        when (state) {
+            TunnelState.CONNECTED -> MaterialTheme.colorScheme.primary
+            TunnelState.ERROR, TunnelState.REVOKED -> MaterialTheme.colorScheme.error
+            else -> MaterialTheme.colorScheme.onSurface
+        }
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.TightGap)) {
+        Text(
+            text = stringResource(headerLabel(state)),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(statusText(state)),
+            style = MaterialTheme.typography.displaySmall,
+            color = displayColor,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}
+
+/** Windows parity: icon tile, name, latency line with "--ms" placeholder, chevron. */
+@Composable
+private fun CurrentConfigCard(
+    state: HomeUiState,
+    dataFormat: DataFormat,
+    onOpenConfigs: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    VpnCard(
+        onClick = onOpenConfigs,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Dimens.CardContentGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            VpnIconTile(
+                icon = Icons.Rounded.Shield,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Dimens.TightGap),
+            ) {
+                Text(
+                    text = stringResource(R.string.home_current_config),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = state.currentProfileName ?: stringResource(R.string.home_no_config),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text =
+                        stringResource(
+                            R.string.home_latency,
+                            state.latencyMs
+                                ?.let { dataFormat.formatLatency(it) }
+                                ?: stringResource(R.string.home_latency_unknown),
+                        ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+            }
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.outline,
+            )
+        }
+    }
+}
+
+/** Windows parity: small header label driven by the connection state. */
+private fun headerLabel(state: TunnelState): Int =
     when (state) {
-        TunnelState.DISCONNECTED -> stringResource(R.string.home_status_disconnected)
-        TunnelState.PREPARING -> stringResource(R.string.home_status_preparing)
-        TunnelState.CONNECTING -> stringResource(R.string.home_status_connecting)
-        TunnelState.CONNECTED -> stringResource(R.string.home_status_connected)
-        TunnelState.RECONNECTING -> stringResource(R.string.home_status_reconnecting)
-        TunnelState.STOPPING -> stringResource(R.string.home_status_stopping)
-        TunnelState.ERROR -> stringResource(R.string.home_status_error)
-        TunnelState.REVOKED -> stringResource(R.string.home_status_revoked)
+        TunnelState.DISCONNECTED, TunnelState.STOPPING -> R.string.home_header_idle
+        TunnelState.PREPARING, TunnelState.CONNECTING, TunnelState.RECONNECTING -> R.string.home_header_connecting
+        TunnelState.CONNECTED -> R.string.home_header_connected
+        TunnelState.ERROR, TunnelState.REVOKED -> R.string.home_header_failed
     }
 
-@Composable
-private fun messageText(message: ScreenMessage): String =
+private fun statusText(state: TunnelState): Int =
+    when (state) {
+        TunnelState.DISCONNECTED -> R.string.home_status_disconnected
+        TunnelState.PREPARING -> R.string.home_status_preparing
+        TunnelState.CONNECTING -> R.string.home_status_connecting
+        TunnelState.CONNECTED -> R.string.home_status_connected
+        TunnelState.RECONNECTING -> R.string.home_status_reconnecting
+        TunnelState.STOPPING -> R.string.home_status_stopping
+        TunnelState.ERROR -> R.string.home_status_error
+        TunnelState.REVOKED -> R.string.home_status_revoked
+    }
+
+private fun TunnelState.togglesOff(): Boolean =
+    this == TunnelState.CONNECTED ||
+        this == TunnelState.PREPARING ||
+        this == TunnelState.CONNECTING ||
+        this == TunnelState.RECONNECTING
+
+private fun messageText(message: ScreenMessage): Int =
     when (message.key) {
-        HomeScreenMessageKey.NO_SELECTION -> stringResource(R.string.home_message_no_selection)
-        HomeScreenMessageKey.TOGGLE_FAILED -> stringResource(R.string.home_status_error)
+        HomeScreenMessageKey.NO_SELECTION -> R.string.home_message_no_selection
+        HomeScreenMessageKey.TOGGLE_FAILED -> R.string.home_message_toggle_failed
     }

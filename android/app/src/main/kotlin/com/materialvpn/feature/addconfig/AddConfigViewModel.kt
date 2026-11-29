@@ -40,8 +40,10 @@ enum class AddConfigMessageKey : ScreenMessageKey {
     INVALID_PROFILE_LINK,
     INVALID_SUBSCRIPTION_URL,
     DUPLICATE,
+    STORAGE_FAILED,
     QR_IMPORTED,
     IMPORT_SUCCESS,
+    BLANK_INPUT,
 }
 
 data class AddConfigUiState(
@@ -205,7 +207,14 @@ class AddConfigViewModel(
 
     private fun onConfirmAdd() {
         val current = _state.value
-        if (current.isAdding || current.input.isBlank()) return
+        if (current.isAdding) return
+        if (current.input.isBlank()) {
+            // Explain what is missing instead of silently ignoring the press.
+            _state.update {
+                it.copy(message = ScreenMessage(AddConfigMessageKey.BLANK_INPUT, ScreenMessageTone.ERROR))
+            }
+            return
+        }
         _state.update { it.copy(isAdding = true, canAdd = false) }
         viewModelScope.launch {
             val request = ImportInputParser.parse(current.input, ImportTextMode.MANUAL)
@@ -230,7 +239,10 @@ class AddConfigViewModel(
                         when (result.error) {
                             ConfigFailure.INVALID_PROFILE_LINK -> AddConfigMessageKey.INVALID_PROFILE_LINK
                             ConfigFailure.INVALID_SUBSCRIPTION_URL -> AddConfigMessageKey.INVALID_SUBSCRIPTION_URL
-                            else -> AddConfigMessageKey.INVALID_PROFILE_LINK
+                            ConfigFailure.STORAGE_FAILURE -> AddConfigMessageKey.STORAGE_FAILED
+                            // The repository reports duplicates as a dedicated result, but
+                            // map the failure value to its own message for exhaustiveness.
+                            ConfigFailure.DUPLICATE -> AddConfigMessageKey.DUPLICATE
                         }
                     _state.update {
                         it.copy(
