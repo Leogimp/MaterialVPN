@@ -43,6 +43,11 @@ object TunnelServiceCoordinator {
     var activeClashClient: ClashApiClient? = null
         private set
 
+    /** Installed by the service while an engine is live; invoked on network changes. */
+    @Volatile
+    var networkResetHook: (() -> Unit)? = null
+        private set
+
     private val _events = MutableStateFlow<ServiceEvent?>(null)
 
     /** Latest service event; the controller consumes and clears it. */
@@ -73,5 +78,14 @@ object TunnelServiceCoordinator {
 
     fun clearClashClient() {
         activeClashClient = null
+    }
+
+    fun registerNetworkResetHook(hook: (() -> Unit)?) {
+        networkResetHook = hook
+    }
+
+    /** Debounced network change from [TunnelNetworkMonitor]; no-op without a live engine. */
+    fun requestNetworkReset() {
+        networkResetHook?.invoke()
     }
 }

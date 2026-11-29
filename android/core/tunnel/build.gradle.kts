@@ -37,6 +37,10 @@ kotlin {
 
 dependencies {
     implementation(project(":core:domain"))
+    // Local AAR consumed as a file dependency so AGP merges its classes and
+    // jni libraries into consuming app builds; the AAR lives next to the
+    // reproducible build script under android/native/libbox/.
+    implementation(files("${rootProject.projectDir}/native/libbox/libbox.aar"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
 

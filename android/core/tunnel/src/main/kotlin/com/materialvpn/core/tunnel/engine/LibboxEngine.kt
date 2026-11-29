@@ -129,6 +129,12 @@ class LibboxEngine(
 
     fun isRunning(): Boolean = commandServer != null
 
+    /** Asks the live engine to rebind to the current network; no-op when idle. */
+    fun requestNetworkReset() {
+        val server = commandServer ?: return
+        runCatching { invoke(server, "resetNetwork") }
+    }
+
     private fun parseTunInfo(options: Any): TunInfo {
         val mtu = invoke(options, "mtu") as? Int ?: DEFAULT_MTU
         return TunInfo(

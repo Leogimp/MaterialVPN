@@ -17,3 +17,6 @@ android/captures/
 
 # Desktop release build output
 release/
+
+# Local machine build config
+local.properties

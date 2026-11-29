@@ -23,6 +23,7 @@ import java.util.concurrent.Executors
  *   tun interface is established here and its fd is handed to the engine;
  * - probes the Clash API for readiness (20×500 ms, like Windows) before
  *   publishing `Connected` to [RealTunnelController];
+ * - rebinds the engine after default-network changes via [TunnelNetworkMonitor];
  * - tears the engine down on stop, engine-requested stop, or revocation.
  *
  * Secrets travel only through [TunnelServiceCoordinator] memory and the
@@ -32,11 +33,13 @@ class TunnelVpnService : VpnService() {
     private var executor: ExecutorService? = null
     private var engine: LibboxEngine? = null
     private var tunDescriptor: ParcelFileDescriptor? = null
+    private var networkMonitor: TunnelNetworkMonitor? = null
 
     override fun onCreate() {
         super.onCreate()
         executor = Executors.newSingleThreadExecutor()
         createNotificationChannel()
+        networkMonitor = TunnelNetworkMonitor().also { it.start(this) }
     }
 
     override fun onStartCommand(
@@ -80,6 +83,7 @@ class TunnelVpnService : VpnService() {
                     },
             )
         engine = controller
+        TunnelServiceCoordinator.registerNetworkResetHook { controller.requestNetworkReset() }
         val config =
             SingBoxConfigBuilder
                 .build(
@@ -161,6 +165,7 @@ class TunnelVpnService : VpnService() {
     }
 
     private fun teardown() {
+        TunnelServiceCoordinator.registerNetworkResetHook(null)
         engine?.stop()
         engine = null
         runCatching { tunDescriptor?.close() }
@@ -178,6 +183,8 @@ class TunnelVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        networkMonitor?.stop()
+        networkMonitor = null
         executor?.shutdown()
         executor = null
         super.onDestroy()
