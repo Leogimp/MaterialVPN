@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qr_screen_title">Scan QR code</string>
+    <string name="qr_camera_permission_rationale">Camera access is needed to scan QR codes. You can also import from file or clipboard.</string>
+    <string name="qr_allow_camera">Allow camera</string>
+    <string name="qr_permission_denied">Camera permission denied. You can import from file or clipboard instead.</string>
+    <string name="qr_permission_permanently_denied">Camera permission is blocked. Open settings to enable it, or import from file or clipboard.</string>
+    <string name="qr_open_settings">Open settings</string>
+    <string name="qr_toggle_torch">Toggle torch</string>
+    <string name="qr_close">Close</string>
+    <string name="qr_invalid_code">This QR code is not a valid config or subscription.</string>
+    <string name="qr_scan_success">QR code scanned</string>
+    <string name="qr_manual_fallback_hint">Use file or clipboard import if you cannot use the camera.</string>
+</resources>

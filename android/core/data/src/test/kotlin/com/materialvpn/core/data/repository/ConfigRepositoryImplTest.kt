@@ -314,8 +314,7 @@ class ConfigRepositoryImplTest {
     fun refreshFailureKeepsCachedProfilesSelectionAndEpoch() =
         runWithHarness {
             val url = "https://subs.example.invalid/token"
-            val body =
-                "vless://11111111-2222-3333-4444-555555555555@192.0.2.10:443?security=tls&sni=a.example.invalid&type=tcp#One"
+            val body = oneLinkBody
             repository.addSubscription("Sub", url)
             source.bodies[url] = body
             repository.refreshSubscriptions()
@@ -344,8 +343,7 @@ class ConfigRepositoryImplTest {
     fun refreshEmptyBodyKeepsCacheAsEmptyBodyFailure() =
         runWithHarness {
             val url = "https://subs.example.invalid/token"
-            val body =
-                "vless://11111111-2222-3333-4444-555555555555@192.0.2.10:443?security=tls&sni=a.example.invalid&type=tcp#One"
+            val body = oneLinkBody
             repository.addSubscription("Sub", url)
             source.bodies[url] = body
             repository.refreshSubscriptions()

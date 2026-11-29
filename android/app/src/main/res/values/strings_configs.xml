@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="configs_title">Configs</string>
+    <string name="configs_refresh">Refresh subscriptions</string>
+    <string name="configs_add">Add config</string>
+    <string name="configs_ping">Ping</string>
+    <string name="configs_empty_title">No configs yet</string>
+    <string name="configs_empty_body">Add a profile or import a subscription to get started.</string>
+    <string name="configs_loading">Loading configs…</string>
+    <string name="configs_failed">Could not load configs.</string>
+    <string name="configs_delete_confirm_title">Delete profile?</string>
+    <string name="configs_delete_confirm_body">This profile will be removed.</string>
+    <string name="configs_delete_rejected_tunnel_active">Cannot delete while connected.</string>
+    <string name="configs_refresh_partial_failure">%1$d subscription updates failed.</string>
+    <string name="configs_tab_manual">Manual</string>
+    <string name="configs_pinging">Pinging…</string>
+    <string name="configs_latency_timeout">Timeout</string>
+    <string name="configs_latency_unreachable">Unreachable</string>
+    <string name="configs_connect">Connect</string>
+    <string name="configs_delete">Delete</string>
+    <string name="configs_cancel">Cancel</string>
+    <string name="configs_confirm">Confirm</string>
+</resources>

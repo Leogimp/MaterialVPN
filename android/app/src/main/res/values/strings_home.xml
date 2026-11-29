@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Home</string>
+    <string name="home_status_disconnected">Disconnected</string>
+    <string name="home_status_connected">Connected</string>
+    <string name="home_status_connecting">Connecting</string>
+    <string name="home_status_preparing">Preparing</string>
+    <string name="home_status_reconnecting">Reconnecting</string>
+    <string name="home_status_stopping">Stopping</string>
+    <string name="home_status_error">Connection failed</string>
+    <string name="home_status_revoked">Revoked</string>
+    <string name="home_demo_badge">Demo</string>
+    <string name="home_simulated_notice">Simulated connection; no traffic is routed</string>
+    <string name="home_current_config">Current config</string>
+    <string name="home_no_config">No config selected</string>
+    <string name="home_download">Download</string>
+    <string name="home_upload">Upload</string>
+    <string name="home_connect">Connect</string>
+    <string name="home_disconnect">Disconnect</string>
+    <string name="home_orb_state">Tunnel state: %1$s</string>
+    <string name="home_latency">Latency: %1$s</string>
+    <string name="home_message_no_selection">Select a config first</string>
+</resources>
