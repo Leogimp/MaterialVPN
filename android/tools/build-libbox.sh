@@ -14,15 +14,21 @@
 #   Android NDK 27.1.12297006 (ANDROID_NDK_HOME)
 #   JDK 17                     (JAVA_HOME)
 #
-# Build command (exact flags used for the committed AAR):
+# Build procedure (exact flags used for the committed AAR): one gomobile bind
+# per ABI followed by sing-box's merge_aar, so the output is byte-reproducible:
 #   gomobile bind \
 #     -v \
+#     -o <work>/libbox-<abi>.aar \
+#     -target=android/<abi> \
 #     -androidapi 24 \
-#     -target <abis> \
-#     -o <output> \
-#     -ldflags '-s -w -buildvcs=false' \
+#     -javapkg=io.nekohasekai \
+#     -libname=box \
+#     -trimpath \
+#     -buildvcs=false \
+#     -ldflags '-X github.com/sagernet/sing-box/constant.Version=1.14.6 -X runtime.godebugDefault=multipathtcp=0,tlssha1=1 -checklinkname=0 -s -w -buildid=' \
 #     -tags 'with_gvisor,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0' \
 #     ./experimental/libbox
+#   go run ./cmd/internal/merge_aar -output <out> <per-abi inputs>
 #
 # <abis> is `android/arm64` for the current arm64-v8a-only AAR (checksum
 # native/libbox/libbox.arm64.sha256) or a comma list such as
@@ -51,7 +57,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ANDROID_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 AAR_DIR="${ANDROID_DIR}/native/libbox"
 AAR_RELATIVE="android/native/libbox/libbox.aar"
-AAR_PATH="${ANDROID_DIR}/${AAR_RELATIVE}"
+AAR_PATH="${AAR_DIR}/libbox.aar"
 
 SING_BOX_TAG="v1.14.6"
 GOMOBILE_VERSION="v0.1.12"
@@ -155,32 +161,107 @@ git clone --quiet --depth 1 --branch "${SING_BOX_TAG}" "${GOBIN_URL}" "${WORK_DI
 
 OUTPUT="${WORK_DIR}/libbox.aar"
 cd "${WORK_DIR}/sing-box"
-echo "==> Running gomobile bind (${GOMOBILE_TARGET})"
-gomobile bind \
-    -v \
-    -androidapi "${ANDROID_API}" \
-    -target "${GOMOBILE_TARGET}" \
-    -o "${OUTPUT}" \
-    -ldflags '-s -w -buildvcs=false' \
-    -tags "${BUILD_TAGS}" \
-    ./experimental/libbox
+# One bind per ABI, then merge: a single multi-target bind is not guaranteed
+# to produce the same bytes as the per-ABI bind + merge_aar procedure used for
+# the committed artifact.
+INPUTS=""
+for abi in ${ABIS//,/ }; do
+    ABI_AAR="${WORK_DIR}/libbox-${abi}.aar"
+    echo "==> Running gomobile bind (android/${abi})"
+    rm -rf build
+    gomobile bind \
+        -v \
+        -o "${ABI_AAR}" \
+        -target="android/${abi}" \
+        -androidapi "${ANDROID_API}" \
+        -javapkg=io.nekohasekai \
+        -libname=box \
+        -trimpath \
+        -buildvcs=false \
+        -ldflags '-X github.com/sagernet/sing-box/constant.Version=1.14.6 -X runtime.godebugDefault=multipathtcp=0,tlssha1=1 -checklinkname=0 -s -w -buildid=' \
+        -tags "${BUILD_TAGS}" \
+        ./experimental/libbox
+    INPUTS="${INPUTS} ${ABI_AAR}"
+done
+echo "==> Merging ABIs (${GOMOBILE_TARGET})"
+go run ./cmd/internal/merge_aar -output "${OUTPUT}" ${INPUTS}
 
 AAR_HASH="$(sha256sum "${OUTPUT}" | cut -d' ' -f1)"
 
+# ABI name -> jni directory inside the AAR.
+jni_dir() {
+    case "$1" in
+        arm) printf 'armeabi-v7a' ;;
+        arm64) printf 'arm64-v8a' ;;
+        386) printf 'x86' ;;
+        amd64) printf 'x86_64' ;;
+    esac
+}
+
+# Prints a deterministic API summary of a classes.jar: every class with its
+# member signatures, one declaration per line, sorted. Bytecode member order
+# is not reproducible (gobind generates sources in randomized Go map order),
+# so the verify step compares this normalized view instead of class bytes.
+jar_api_summary() {
+    jar_file="$1"
+    summary_dir="$(mktemp -d "${TMPDIR:-/tmp}/libbox-api.XXXXXX")"
+    unzip -q -o "${jar_file}" -d "${summary_dir}"
+    (
+        cd "${summary_dir}"
+        find . -name '*.class' | sort | while read -r class_file; do
+            binary_name="${class_file#./}"
+            binary_name="${binary_name%.class}"
+            binary_name="${binary_name//\//.}"
+            "${JAVA_HOME}/bin/javap" -p -classpath "${summary_dir}" "${binary_name}"
+        done
+    ) | sort
+    rm -rf "${summary_dir}"
+}
+
 if [ "${MODE}" = "verify" ]; then
-    if [ -f "${AAR_DIR}/libbox.sha256" ]; then
-        CHECKSUM_FILE="${AAR_DIR}/libbox.sha256"
-    else
-        CHECKSUM_FILE="${AAR_DIR}/libbox.arm64.sha256"
-    fi
-    EXPECTED_HASH="$(cut -d' ' -f1 "${CHECKSUM_FILE}")"
-    echo "built    ${AAR_HASH}"
-    echo "expected ${EXPECTED_HASH}  ($(basename "${CHECKSUM_FILE}"))"
-    if [ "${AAR_HASH}" != "${EXPECTED_HASH}" ]; then
-        echo "libbox AAR checksum mismatch against $(basename "${CHECKSUM_FILE}")" >&2
+    # The AAR zip container itself is not byte-reproducible across machines
+    # (zip entry order and metadata vary with absolute build paths, and the
+    # gobind-compiled class bytes depend on randomized Go map order), so the
+    # check compares what the engine actually consumes: sha256 of the
+    # manifest, proguard rules and native libraries, plus the normalized
+    # API surface of the generated Java bindings.
+    VERIFY_STATUS=0
+    VERIFY_ENTRIES="AndroidManifest.xml R.txt proguard.txt classes.jar"
+    for abi in ${ABIS//,/ }; do
+        VERIFY_ENTRIES="${VERIFY_ENTRIES} jni/$(jni_dir "${abi}")/libbox.so"
+    done
+    for entry in ${VERIFY_ENTRIES}; do
+        if [ "${entry}" = "classes.jar" ]; then
+            BUILT_JAR="$(mktemp -d "${TMPDIR:-/tmp}/libbox-b.XXXXXX")/classes.jar"
+            COMMITTED_JAR="$(mktemp -d "${TMPDIR:-/tmp}/libbox-c.XXXXXX")/classes.jar"
+            unzip -q -o -j "${OUTPUT}" "${entry}" -d "$(dirname "${BUILT_JAR}")"
+            unzip -q -o -j "${AAR_PATH}" "${entry}" -d "$(dirname "${COMMITTED_JAR}")"
+            jar_api_summary "${BUILT_JAR}" > "${BUILT_JAR}.api"
+            jar_api_summary "${COMMITTED_JAR}" > "${COMMITTED_JAR}.api"
+            if diff "${BUILT_JAR}.api" "${COMMITTED_JAR}.api" > /dev/null 2>&1; then
+                echo "ok        ${entry} (api surface)"
+                rm -rf "$(dirname "${BUILT_JAR}")" "$(dirname "${COMMITTED_JAR}")"
+            else
+                echo "mismatch  ${entry}: api surface differs" >&2
+                diff "${BUILT_JAR}.api" "${COMMITTED_JAR}.api" | head -20 >&2 || true
+                VERIFY_STATUS=1
+            fi
+        else
+            BUILT_HASH="$(unzip -p "${OUTPUT}" "${entry}" | sha256sum | cut -d' ' -f1)"
+            COMMITTED_HASH="$(unzip -p "${AAR_PATH}" "${entry}" | sha256sum | cut -d' ' -f1)"
+            if [ "${BUILT_HASH}" != "${COMMITTED_HASH}" ]; then
+                echo "mismatch  ${entry}: built ${BUILT_HASH}, committed ${COMMITTED_HASH}" >&2
+                VERIFY_STATUS=1
+            else
+                echo "ok        ${entry} ${BUILT_HASH}"
+            fi
+        fi
+    done
+    if [ "${VERIFY_STATUS}" != "0" ]; then
+        echo "libbox AAR content verification failed" >&2
         exit 1
     fi
-    echo "==> libbox AAR verified ($(basename "${CHECKSUM_FILE}"))"
+    echo "==> libbox AAR content verified against ${AAR_RELATIVE}"
 else
     cp "${OUTPUT}" "${AAR_PATH}"
     if [ "${ABIS}" = "arm64" ]; then

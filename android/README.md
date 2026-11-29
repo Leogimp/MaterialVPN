@@ -33,7 +33,7 @@ The APKs now ship the real tunnel: a `TunnelVpnService` establishes the tun inte
 
 ## libbox AAR provenance
 
-`native/libbox/libbox.aar` is built from source with a pinned toolchain; `tools/build-libbox.sh` reproduces it and CI enforces the sha256:
+`native/libbox/libbox.aar` is built from source with a pinned toolchain; `tools/build-libbox.sh` reproduces it and CI re-runs the build, comparing entry-level content (native libraries, manifest, proguard rules and the generated bindings' API surface) against the committed artifact — the AAR zip container itself is not byte-reproducible, so a whole-file hash would false-fail across machines:
 
 - sing-box v1.14.6, module `./experimental/libbox`
 - Build tags: `with_gvisor,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0`

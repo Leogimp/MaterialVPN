@@ -71,9 +71,8 @@ jobs:
         with:
           go-version: "1.26.11"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # Hosted runners ship a preinstalled Android SDK; only the libbox build
+      # inputs (API 24 platform, build tools) are missing.
       - name: Install Android platform and build tools
         run: sdkmanager --install "platforms;android-24" "build-tools;34.0.0"
 
