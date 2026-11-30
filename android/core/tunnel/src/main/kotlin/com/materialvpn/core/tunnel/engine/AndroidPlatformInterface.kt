@@ -200,7 +200,9 @@ internal class AndroidPlatformInterface(
             name.startsWith("wlan") -> Libbox.InterfaceTypeWIFI
             name.startsWith(
                 "rmnet",
-            ) || name.startsWith("ccmni") || name.startsWith("pdp") -> Libbox.InterfaceTypeCellular
+            ) ||
+                name.startsWith("ccmni") ||
+                name.startsWith("pdp") -> Libbox.InterfaceTypeCellular
             name.startsWith("eth") -> Libbox.InterfaceTypeEthernet
             else -> Libbox.InterfaceTypeOther
         }
