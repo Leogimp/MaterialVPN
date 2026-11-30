@@ -35,7 +35,7 @@ class AlwaysOnVpnAppReader(
                     runCatching {
                         Settings.Secure.getString(
                             context.contentResolver,
-                            Settings.Secure.ALWAYS_ON_VPN_APP,
+                            ALWAYS_ON_VPN_APP,
                         )
                     }.getOrNull()
                 },
