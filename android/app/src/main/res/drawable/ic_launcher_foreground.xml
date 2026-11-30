@@ -4,10 +4,17 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#D0BCFF"
-        android:pathData="M54,24a30,30 0,1 0,0 60a30,30 0,1 0,0 -60M54,33a21,21 0,1 1,0 42a21,21 0,1 1,0 -42" />
-    <path
-        android:fillColor="#D0BCFF"
-        android:pathData="M50,34h8v20l7,-7 6,6 −13,13 −13,−13 6,−6z" />
+    <!-- Brand shield glyph (branding/virtual-shield-icon.svg), stroke-only,
+         scaled into the adaptive-icon safe zone (66dp circle). -->
+    <group
+        android:scaleX="2.4"
+        android:scaleY="2.4"
+        android:translateX="25.2"
+        android:translateY="25.2">
+        <path
+            android:pathData="M12,1 L3,5 v6 c0,5.55 3.84,10.74 9,12 c5.16,-1.26 9,-6.45 9,-12 V5 L12,1 z"
+            android:strokeColor="#EADDFF"
+            android:strokeWidth="2"
+            android:strokeLineJoin="round" />
+    </group>
 </vector>

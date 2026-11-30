@@ -6,7 +6,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>App.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Brand icon: embedded in the exe (ApplicationIcon) and exposed as a
+         resource so MainWindow can use it as its taskbar/window icon. -->
+    <Resource Include="App.ico" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Core\VpnCore.csproj" />
     <ProjectReference Include="..\Subscriptions\VpnSubscriptions.csproj" />

@@ -203,29 +203,42 @@ public sealed class TrayIconService : IDisposable
         }
     }
 
-    /// <summary>Draws a rounded badge on a transparent 32x32 bitmap and returns an owned HICON.</summary>
+    /// <summary>Draws the brand shield (state-colored) on a transparent 32x32 bitmap and returns an owned HICON.</summary>
     private static IntPtr CreateIconHandle(Color color)
     {
         using var bmp = new Bitmap(32, 32);
         using (var g = Graphics.FromImage(bmp))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using var path = new GraphicsPath();
-            path.AddClosedCurve(new[]
-            {
-                new PointF(16f, 3f),
-                new PointF(27f, 7f),
-                new PointF(27f, 16f),
-                new PointF(16f, 29f),
-                new PointF(5f, 16f),
-                new PointF(5f, 7f),
-            }, 0.6f);
+            using var path = BrandShieldPath();
             using var fill = new SolidBrush(color);
             g.FillPath(fill, path);
-            using var ring = new Pen(Color.FromArgb(70, Color.White), 1.6f);
-            g.DrawPath(ring, path);
         }
         return bmp.GetHicon(); // owned: destroyed in DestroyAndForget / Dispose
+    }
+
+    /// <summary>
+    /// The brand shield glyph from branding/virtual-shield-icon.svg, scaled from
+    /// its 24-unit grid to fill a 32x32 canvas with a 3px margin.
+    /// </summary>
+    private static GraphicsPath BrandShieldPath()
+    {
+        // M12,1 L3,5 v6 c0,5.55 3.84,10.74 9,12 c5.16,-1.26 9,-6.45 9,-12 V5 L12,1 z
+        var path = new GraphicsPath();
+        path.StartFigure();
+        path.AddLine(12f, 1f, 3f, 5f);
+        path.AddLine(3f, 5f, 3f, 11f);
+        path.AddBezier(3f, 11f, 3f, 16.55f, 6.84f, 21.74f, 12f, 23f);
+        path.AddBezier(12f, 23f, 17.16f, 21.74f, 21f, 16.55f, 21f, 11f);
+        path.AddLine(21f, 11f, 21f, 5f);
+        path.AddLine(21f, 5f, 12f, 1f);
+        path.CloseFigure();
+
+        using var m = new Matrix();
+        m.Translate(1.82f, 1.82f);
+        m.Scale(1.18f, 1.18f, MatrixOrder.Append);
+        path.Transform(m);
+        return path;
     }
 
     private static void DestroyAndForget(IntPtr hIcon)
