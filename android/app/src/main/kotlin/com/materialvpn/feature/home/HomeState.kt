@@ -19,6 +19,8 @@ sealed interface HomeEvent {
 
     data object OpenConfigs : HomeEvent
 
+    data object OpenVpnSettings : HomeEvent
+
     data object DismissMessage : HomeEvent
 }
 
@@ -26,6 +28,7 @@ enum class HomeScreenMessageKey {
     NO_SELECTION,
     TOGGLE_FAILED,
     CONSENT_DENIED,
+    ALWAYS_ON_VPN_BLOCKED,
 }
 
 enum class ScreenMessageTone { INFO, ERROR }

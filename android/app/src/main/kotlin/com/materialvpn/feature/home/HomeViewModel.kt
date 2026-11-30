@@ -15,6 +15,7 @@ import com.materialvpn.core.domain.tunnel.TunnelState
 import com.materialvpn.core.domain.tunnel.TunnelStatsSource
 import com.materialvpn.core.domain.tunnel.TunnelStatsStatus
 import com.materialvpn.core.domain.util.selectedProfile
+import com.materialvpn.platform.VpnConsentResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -124,6 +125,7 @@ class HomeViewModel(
         when (event) {
             HomeEvent.ToggleTunnel -> toggleTunnel()
             HomeEvent.OpenConfigs -> _events.tryEmit(HomeEvent.OpenConfigs)
+            HomeEvent.OpenVpnSettings -> _events.tryEmit(HomeEvent.OpenVpnSettings)
             HomeEvent.DismissMessage -> _state.value = _state.value.copy(message = null)
         }
     }
@@ -185,14 +187,24 @@ class HomeViewModel(
     }
 
     /** The user accepted the system VPN dialog; restart the pending connect. */
-    fun onVpnConsentResult(granted: Boolean) {
-        if (granted) {
-            toggleTunnel()
-        } else {
-            _state.value =
-                _state.value.copy(
-                    message = ScreenMessage(HomeScreenMessageKey.CONSENT_DENIED, ScreenMessageTone.INFO),
-                )
+    fun onVpnConsentResult(result: VpnConsentResult) {
+        when (result) {
+            VpnConsentResult.Granted -> toggleTunnel()
+            VpnConsentResult.Denied ->
+                _state.value =
+                    _state.value.copy(
+                        message = ScreenMessage(HomeScreenMessageKey.CONSENT_DENIED, ScreenMessageTone.INFO),
+                    )
+            is VpnConsentResult.BlockedByAlwaysOn ->
+                _state.value =
+                    _state.value.copy(
+                        message =
+                            ScreenMessage(
+                                HomeScreenMessageKey.ALWAYS_ON_VPN_BLOCKED,
+                                ScreenMessageTone.ERROR,
+                                listOf(result.app.label),
+                            ),
+                    )
         }
     }
 

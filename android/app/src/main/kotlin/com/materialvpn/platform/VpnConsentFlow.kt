@@ -2,6 +2,16 @@ package com.materialvpn.platform
 
 import android.content.Intent
 
+sealed interface VpnConsentResult {
+    data object Granted : VpnConsentResult
+
+    data object Denied : VpnConsentResult
+
+    data class BlockedByAlwaysOn(
+        val app: AlwaysOnVpnApp,
+    ) : VpnConsentResult
+}
+
 /**
  * Process-wide coordinator for the system VPN consent dialog. Every connect
  * path (home orb, config rows, future tiles) funnels through here, so the
@@ -12,9 +22,11 @@ import android.content.Intent
  * MainActivity arms it with an activity-result launcher; without one
  * (unit tests) a request reports denied instead of stalling.
  */
-class VpnConsentFlow {
+class VpnConsentFlow(
+    private val alwaysOnVpnAppProvider: () -> AlwaysOnVpnApp? = { null },
+) {
     private var launcher: ((Intent) -> Unit)? = null
-    private var pendingResult: ((Boolean) -> Unit)? = null
+    private var pendingResult: ((VpnConsentResult) -> Unit)? = null
 
     /** True while the system dialog is (or may be) on screen. */
     val isPending: Boolean
@@ -26,11 +38,11 @@ class VpnConsentFlow {
 
     fun launch(
         intent: Intent,
-        onResult: (Boolean) -> Unit,
+        onResult: (VpnConsentResult) -> Unit,
     ) {
         val target = launcher
         if (target == null) {
-            onResult(false)
+            onResult(VpnConsentResult.Denied)
             return
         }
         pendingResult = onResult
@@ -39,8 +51,13 @@ class VpnConsentFlow {
 
     /** Called from the activity-result callback registered in MainActivity. */
     fun onLauncherResult(granted: Boolean) {
-        val result = pendingResult
+        val result = pendingResult ?: return
         pendingResult = null
-        result?.invoke(granted)
+        val consentResult =
+            when {
+                granted -> VpnConsentResult.Granted
+                else -> alwaysOnVpnAppProvider()?.let(VpnConsentResult::BlockedByAlwaysOn) ?: VpnConsentResult.Denied
+            }
+        result(consentResult)
     }
 }

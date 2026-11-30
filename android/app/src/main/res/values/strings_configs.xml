@@ -27,5 +27,6 @@
     <string name="configs_cancel">Cancel</string>
     <string name="configs_confirm">Confirm</string>
     <string name="configs_consent_denied">VPN permission was not granted. Enable it to connect.</string>
+    <string name="configs_always_on_vpn_blocked">Always-On VPN is enabled for another app (%1$s). Turn it off in Settings → VPN to connect.</string>
     <string name="configs_connect_failed">Connection failed. Check the profile and try again.</string>
 </resources>

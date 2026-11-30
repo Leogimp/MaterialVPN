@@ -10,11 +10,11 @@ class VpnConsentFlowTest {
     @Test
     fun launchWithoutArmedLauncherReportsDenied() {
         val flow = VpnConsentFlow()
-        var reported: Boolean? = null
+        var reported: VpnConsentResult? = null
 
         flow.launch(Intent("test")) { reported = it }
 
-        assertEquals(false, reported)
+        assertEquals(VpnConsentResult.Denied, reported)
         assertFalse(flow.isPending)
     }
 
@@ -23,29 +23,28 @@ class VpnConsentFlowTest {
         val flow = VpnConsentFlow()
         val launched = mutableListOf<Intent>()
         flow.attachLauncher { launched += it }
-        var reported: Boolean? = null
+        var reported: VpnConsentResult? = null
 
         val intent = Intent("android.net.VpnService")
         flow.launch(intent) { reported = it }
 
         assertEquals(listOf(intent), launched)
         assertTrue(flow.isPending)
-        assertTrue(reported == null)
+        assertEquals(null, reported)
 
         flow.onLauncherResult(true)
 
-        assertEquals(true, reported)
+        assertEquals(VpnConsentResult.Granted, reported)
         assertFalse(flow.isPending)
 
-        // A stale duplicate result must not re-deliver.
         flow.onLauncherResult(false)
-        assertEquals(true, reported)
+        assertEquals(VpnConsentResult.Granted, reported)
     }
 
     @Test
     fun launcherResultOnTheSecondAttemptIsDeliveredToTheCurrentCaller() {
         val flow = VpnConsentFlow()
-        val results = mutableListOf<Boolean>()
+        val results = mutableListOf<VpnConsentResult>()
         flow.attachLauncher { }
 
         flow.launch(Intent("test")) { results += it }
@@ -53,6 +52,39 @@ class VpnConsentFlowTest {
         flow.launch(Intent("test")) { results += it }
         flow.onLauncherResult(true)
 
-        assertEquals(listOf(false, true), results)
+        assertEquals(listOf(VpnConsentResult.Denied, VpnConsentResult.Granted), results)
+    }
+
+    @Test
+    fun canceledConsentReportsTheAlwaysOnVpnBlocker() {
+        val blocker = AlwaysOnVpnApp("com.v2ray.ang", "v2rayNG")
+        val flow = VpnConsentFlow(alwaysOnVpnAppProvider = { blocker })
+        flow.attachLauncher { }
+        var reported: VpnConsentResult? = null
+
+        flow.launch(Intent("test")) { reported = it }
+        flow.onLauncherResult(false)
+
+        assertEquals(VpnConsentResult.BlockedByAlwaysOn(blocker), reported)
+    }
+
+    @Test
+    fun grantedConsentDoesNotReadTheAlwaysOnVpnSetting() {
+        var reads = 0
+        val flow =
+            VpnConsentFlow(
+                alwaysOnVpnAppProvider = {
+                    reads += 1
+                    AlwaysOnVpnApp("com.v2ray.ang", "v2rayNG")
+                },
+            )
+        flow.attachLauncher { }
+        var reported: VpnConsentResult? = null
+
+        flow.launch(Intent("test")) { reported = it }
+        flow.onLauncherResult(true)
+
+        assertEquals(VpnConsentResult.Granted, reported)
+        assertEquals(0, reads)
     }
 }

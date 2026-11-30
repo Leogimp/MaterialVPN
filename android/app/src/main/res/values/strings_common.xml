@@ -5,6 +5,7 @@
     <string name="common_connect">Connect</string>
     <string name="common_delete">Delete</string>
     <string name="common_retry">Try again</string>
+    <string name="common_open_vpn_settings">Open VPN settings</string>
     <string name="common_not_available">Not available</string>
     <string name="common_profile_selected_state">Selected</string>
     <string name="common_profile_not_selected_state">Not selected</string>

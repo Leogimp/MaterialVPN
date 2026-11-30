@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -123,16 +124,31 @@ fun HomeScreen(
                 )
             }
             state.message?.let { message ->
-                Text(
-                    text = stringResource(messageText(message)),
-                    color =
-                        if (message.tone == ScreenMessageTone.ERROR) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Dimens.TightGap),
+                ) {
+                    Text(
+                        text =
+                            if (message.key == HomeScreenMessageKey.ALWAYS_ON_VPN_BLOCKED) {
+                                stringResource(messageText(message), message.args.firstOrNull().orEmpty())
+                            } else {
+                                stringResource(messageText(message))
+                            },
+                        color =
+                            if (message.tone == ScreenMessageTone.ERROR) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    if (message.key == HomeScreenMessageKey.ALWAYS_ON_VPN_BLOCKED) {
+                        TextButton(onClick = { onEvent(HomeEvent.OpenVpnSettings) }) {
+                            Text(stringResource(R.string.common_open_vpn_settings))
+                        }
+                    }
+                }
             }
         }
     }
@@ -260,4 +276,5 @@ private fun messageText(message: ScreenMessage): Int =
         HomeScreenMessageKey.NO_SELECTION -> R.string.home_message_no_selection
         HomeScreenMessageKey.TOGGLE_FAILED -> R.string.home_message_toggle_failed
         HomeScreenMessageKey.CONSENT_DENIED -> R.string.home_message_consent_denied
+        HomeScreenMessageKey.ALWAYS_ON_VPN_BLOCKED -> R.string.home_message_always_on_vpn_blocked
     }

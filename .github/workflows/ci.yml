@@ -32,9 +32,9 @@ jobs:
         working-directory: android
         run: bash ./gradlew --no-daemon spotlessCheck
 
-      - name: Run domain and tunnel tests
+      - name: Run unit tests
         working-directory: android
-        run: bash ./gradlew --no-daemon :core:domain:test :core:tunnel:test
+        run: bash ./gradlew --no-daemon :core:domain:test :core:data:testDebugUnitTest :core:tunnel:test :app:testDebugUnitTest
 
       - name: Build debug APK and run lint
         working-directory: android

@@ -15,6 +15,7 @@ import com.materialvpn.core.domain.tunnel.TunnelController
 import com.materialvpn.core.domain.tunnel.TunnelStartResult
 import com.materialvpn.core.domain.tunnel.TunnelState
 import com.materialvpn.core.domain.usecase.PingProfilesUseCase
+import com.materialvpn.platform.VpnConsentResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,6 +59,8 @@ sealed interface ConfigsEvent {
 
     data object AddConfig : ConfigsEvent
 
+    data object OpenVpnSettings : ConfigsEvent
+
     data object RefreshSubscriptions : ConfigsEvent
 
     data object PingSelectedGroup : ConfigsEvent
@@ -81,6 +84,7 @@ enum class ScreenMessageKey {
     LOAD_FAILED,
     CONNECT_FAILED,
     CONSENT_DENIED,
+    ALWAYS_ON_VPN_BLOCKED,
 }
 
 class ConfigsViewModel(
@@ -190,18 +194,28 @@ class ConfigsViewModel(
                                                 ),
                                         )
                                 } else {
-                                    consentFlow.launch(intent) { granted ->
-                                        if (granted) {
-                                            onEvent(ConfigsEvent.Connect(event.profileId))
-                                        } else {
-                                            _state.value =
-                                                _state.value.copy(
-                                                    message =
-                                                        ScreenMessage(
-                                                            ScreenMessageKey.CONSENT_DENIED,
-                                                            ScreenMessageTone.INFO,
-                                                        ),
-                                                )
+                                    consentFlow.launch(intent) { result ->
+                                        when (result) {
+                                            VpnConsentResult.Granted -> onEvent(ConfigsEvent.Connect(event.profileId))
+                                            VpnConsentResult.Denied ->
+                                                _state.value =
+                                                    _state.value.copy(
+                                                        message =
+                                                            ScreenMessage(
+                                                                ScreenMessageKey.CONSENT_DENIED,
+                                                                ScreenMessageTone.INFO,
+                                                            ),
+                                                    )
+                                            is VpnConsentResult.BlockedByAlwaysOn ->
+                                                _state.value =
+                                                    _state.value.copy(
+                                                        message =
+                                                            ScreenMessage(
+                                                                ScreenMessageKey.ALWAYS_ON_VPN_BLOCKED,
+                                                                ScreenMessageTone.ERROR,
+                                                                listOf(result.app.label),
+                                                            ),
+                                                    )
                                         }
                                     }
                                 }
@@ -273,6 +287,7 @@ class ConfigsViewModel(
                 _state.value = _state.value.copy(pendingDeleteProfile = null)
             }
             ConfigsEvent.AddConfig -> { /* navigation handled by route */ }
+            ConfigsEvent.OpenVpnSettings -> Unit
             ConfigsEvent.DismissMessage -> {
                 _state.value = _state.value.copy(message = null)
             }

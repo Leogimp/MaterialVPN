@@ -1,7 +1,11 @@
 package com.materialvpn.feature.home
 
+import android.content.Intent
 import com.materialvpn.core.domain.model.VlessProfile
+import com.materialvpn.core.domain.tunnel.TunnelStartResult
 import com.materialvpn.core.domain.tunnel.TunnelState
+import com.materialvpn.platform.AlwaysOnVpnApp
+import com.materialvpn.platform.VpnConsentFlow
 import com.materialvpn.testing.FakeConfigRepository
 import com.materialvpn.testing.FakeElapsedTimeClock
 import com.materialvpn.testing.FakeSettingsRepository
@@ -40,6 +44,7 @@ class HomeViewModelTest {
     private fun createViewModel(
         controller: FakeTunnelController,
         repository: FakeConfigRepository,
+        consentFlow: VpnConsentFlow? = null,
     ): HomeViewModel =
         HomeViewModel(
             configRepository = repository,
@@ -47,6 +52,8 @@ class HomeViewModelTest {
             tunnelController = controller,
             tunnelStatsSource = FakeTunnelStatsSource(),
             clock = FakeElapsedTimeClock(),
+            consentIntentProvider = { Intent("android.net.VpnService") },
+            consentFlow = consentFlow,
         )
 
     @Test
@@ -91,6 +98,74 @@ class HomeViewModelTest {
 
             assertEquals(0, controller.resetCalls)
             assertEquals(1, controller.startCalls.size)
+        }
+
+    @Test
+    fun grantedConsentRetriesTheConnect() =
+        runTest {
+            val controller = FakeTunnelController()
+            var attempt = 0
+            controller.startHandler = { _, _ ->
+                attempt += 1
+                if (attempt == 1) TunnelStartResult.NeedsVpnConsent else TunnelStartResult.Started
+            }
+            val repository = FakeConfigRepository()
+            repository.addManualLink(testProfileLink())
+            val flow = VpnConsentFlow()
+            flow.attachLauncher { flow.onLauncherResult(true) }
+            val viewModel = createViewModel(controller, repository, flow)
+
+            viewModel.onEvent(HomeEvent.ToggleTunnel)
+
+            assertEquals(2, controller.startCalls.size)
+            assertEquals(TunnelState.CONNECTED, controller.state.value)
+        }
+
+    @Test
+    fun deniedConsentShowsTheGenericMessageWithoutConnecting() =
+        runTest {
+            val controller = FakeTunnelController()
+            controller.startHandler = { _, _ -> TunnelStartResult.NeedsVpnConsent }
+            val repository = FakeConfigRepository()
+            repository.addManualLink(testProfileLink())
+            val flow = VpnConsentFlow()
+            flow.attachLauncher { flow.onLauncherResult(false) }
+            val viewModel = createViewModel(controller, repository, flow)
+
+            viewModel.onEvent(HomeEvent.ToggleTunnel)
+
+            assertEquals(1, controller.startCalls.size)
+            assertEquals(
+                ScreenMessage(HomeScreenMessageKey.CONSENT_DENIED, ScreenMessageTone.INFO),
+                viewModel.state.value.message,
+            )
+        }
+
+    @Test
+    fun alwaysOnBlockedConsentShowsTheBlockerMessageWithoutConnecting() =
+        runTest {
+            val controller = FakeTunnelController()
+            controller.startHandler = { _, _ -> TunnelStartResult.NeedsVpnConsent }
+            val repository = FakeConfigRepository()
+            repository.addManualLink(testProfileLink())
+            val flow =
+                VpnConsentFlow(
+                    alwaysOnVpnAppProvider = { AlwaysOnVpnApp("com.v2ray.ang", "v2rayNG") },
+                )
+            flow.attachLauncher { flow.onLauncherResult(false) }
+            val viewModel = createViewModel(controller, repository, flow)
+
+            viewModel.onEvent(HomeEvent.ToggleTunnel)
+
+            assertEquals(1, controller.startCalls.size)
+            assertEquals(
+                ScreenMessage(
+                    HomeScreenMessageKey.ALWAYS_ON_VPN_BLOCKED,
+                    ScreenMessageTone.ERROR,
+                    listOf("v2rayNG"),
+                ),
+                viewModel.state.value.message,
+            )
         }
 
     private fun testProfileLink(): String =

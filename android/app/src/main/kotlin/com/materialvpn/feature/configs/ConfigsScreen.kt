@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -356,19 +357,19 @@ private fun ConfigsActionBar(
                     bottom = Dimens.InlineGap,
                 ),
     ) {
-        val message = state.message?.let { messageText(it) }
-        val text = message ?: statusLine
+        val message = state.message
+        val text = message?.let { messageText(it) } ?: statusLine
         if (text != null) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
                 color =
-                    if (state.message?.tone == ScreenMessageTone.ERROR) {
+                    if (message?.tone == ScreenMessageTone.ERROR) {
                         MaterialTheme.colorScheme.error
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                maxLines = 1,
+                maxLines = if (message?.key == ScreenMessageKey.ALWAYS_ON_VPN_BLOCKED) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier =
@@ -376,6 +377,14 @@ private fun ConfigsActionBar(
                         .fillMaxWidth()
                         .padding(bottom = Dimens.InlineGap),
             )
+        }
+        if (message?.key == ScreenMessageKey.ALWAYS_ON_VPN_BLOCKED) {
+            TextButton(
+                onClick = { onEvent(ConfigsEvent.OpenVpnSettings) },
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            ) {
+                Text(stringResource(R.string.common_open_vpn_settings))
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -512,6 +521,11 @@ private fun messageText(msg: ScreenMessage): String =
         ScreenMessageKey.LOAD_FAILED -> stringResource(R.string.configs_failed)
         ScreenMessageKey.CONNECT_FAILED -> stringResource(R.string.configs_connect_failed)
         ScreenMessageKey.CONSENT_DENIED -> stringResource(R.string.configs_consent_denied)
+        ScreenMessageKey.ALWAYS_ON_VPN_BLOCKED ->
+            stringResource(
+                R.string.configs_always_on_vpn_blocked,
+                msg.args.firstOrNull().orEmpty(),
+            )
     }
 
 /** Per-profile ping line: "42 ms", or "Timeout" for a failed probe. */

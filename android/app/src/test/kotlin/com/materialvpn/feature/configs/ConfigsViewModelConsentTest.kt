@@ -1,6 +1,7 @@
 package com.materialvpn.feature.configs
 
 import com.materialvpn.core.domain.tunnel.TunnelStartResult
+import com.materialvpn.platform.AlwaysOnVpnApp
 import com.materialvpn.platform.VpnConsentFlow
 import com.materialvpn.testing.FakeConfigRepository
 import com.materialvpn.testing.FakeProfilePinger
@@ -96,6 +97,38 @@ class ConfigsViewModelConsentTest {
                 ScreenMessageKey.CONSENT_DENIED,
                 viewModel.state.value.message
                     ?.key,
+            )
+        }
+
+    @Test
+    fun alwaysOnBlockedConsentShowsTheBlockerMessageWithoutConnecting() =
+        runTest {
+            val controller = FakeTunnelController()
+            controller.startHandler = { _, _ -> TunnelStartResult.NeedsVpnConsent }
+            val repository = FakeConfigRepository()
+            repository.addManualLink(testLink)
+            val flow =
+                VpnConsentFlow(
+                    alwaysOnVpnAppProvider = { AlwaysOnVpnApp("com.v2ray.ang", "v2rayNG") },
+                )
+            flow.attachLauncher { flow.onLauncherResult(false) }
+            val viewModel = createViewModel(controller, repository, flow)
+            val profileId =
+                viewModel.state.value.groups
+                    .flatMap { it.profiles }
+                    .first()
+                    .id
+
+            viewModel.onEvent(ConfigsEvent.Connect(profileId))
+
+            assertEquals(1, controller.startCalls.size)
+            assertEquals(
+                ScreenMessage(
+                    ScreenMessageKey.ALWAYS_ON_VPN_BLOCKED,
+                    ScreenMessageTone.ERROR,
+                    listOf("v2rayNG"),
+                ),
+                viewModel.state.value.message,
             )
         }
 

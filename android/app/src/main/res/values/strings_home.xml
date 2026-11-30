@@ -26,4 +26,5 @@
     <string name="home_message_no_selection">Select a config first</string>
     <string name="home_message_toggle_failed">Connection failed</string>
     <string name="home_message_consent_denied">VPN permission was not granted. Enable it to connect.</string>
+    <string name="home_message_always_on_vpn_blocked">Always-On VPN is enabled for another app (%1$s). Turn it off in Settings → VPN to connect.</string>
 </resources>

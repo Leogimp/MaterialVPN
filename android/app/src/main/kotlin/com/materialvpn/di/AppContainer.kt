@@ -17,6 +17,7 @@ import com.materialvpn.core.domain.usecase.ImportConfigUseCase
 import com.materialvpn.core.tunnel.engine.EngineStatsSource
 import com.materialvpn.core.tunnel.engine.RealTunnelController
 import com.materialvpn.core.tunnel.engine.TunnelServiceCoordinator
+import com.materialvpn.platform.AlwaysOnVpnAppReader
 import com.materialvpn.platform.AndroidConfigImportSource
 import com.materialvpn.platform.ConfigImportSource
 import com.materialvpn.platform.VpnConsentFlow
@@ -76,6 +77,8 @@ class AppContainer(
 
     val configImportSource: ConfigImportSource = AndroidConfigImportSource.fromContext(context)
 
+    private val alwaysOnVpnAppReader = AlwaysOnVpnAppReader.fromContext(context)
+
     /** Shared system VPN consent dialog coordinator for every connect path. */
-    val vpnConsentFlow: VpnConsentFlow = VpnConsentFlow()
+    val vpnConsentFlow = VpnConsentFlow(alwaysOnVpnAppProvider = alwaysOnVpnAppReader::read)
 }

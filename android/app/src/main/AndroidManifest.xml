@@ -8,6 +8,12 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
+    <queries>
+        <intent>
+            <action android:name="android.net.VpnService" />
+        </intent>
+    </queries>
+
     <application
         android:name=".MaterialVpnApplication"
         android:allowBackup="false"
