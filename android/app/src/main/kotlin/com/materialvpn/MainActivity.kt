@@ -17,9 +17,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val appGraph = (application as MaterialVpnApplication).appGraph
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            appGraph.container.vpnConsentFlow.onLauncherResult(result.resultCode == Activity.RESULT_OK)
-        }
+        val consentLauncher =
+            registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                appGraph.container.vpnConsentFlow.onLauncherResult(result.resultCode == Activity.RESULT_OK)
+            }
+        appGraph.container.vpnConsentFlow.attachLauncher { intent -> consentLauncher.launch(intent) }
         setContent {
             MaterialVpnTheme {
                 val windowSizeClass = calculateWindowSizeClass(this)
