@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Settings
 
+private const val ALWAYS_ON_VPN_APP = "always_on_vpn_app"
+
 data class AlwaysOnVpnApp(
     val packageName: String,
     val label: String,
