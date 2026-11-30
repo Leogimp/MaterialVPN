@@ -8,6 +8,8 @@ import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.util.Log
 import com.materialvpn.core.domain.config.SingBoxConfigBuilder
 import com.materialvpn.core.tunnel.R
 import java.util.concurrent.ExecutorService
@@ -35,6 +37,9 @@ class TunnelVpnService : VpnService() {
     private var tunDescriptor: ParcelFileDescriptor? = null
     private var networkMonitor: TunnelNetworkMonitor? = null
 
+    @Volatile
+    private var connecting = false
+
     override fun onCreate() {
         super.onCreate()
         executor = Executors.newSingleThreadExecutor()
@@ -48,7 +53,25 @@ class TunnelVpnService : VpnService() {
         startId: Int,
     ): Int {
         when (intent?.action) {
-            ACTION_CONNECT -> executor?.execute(::connect)
+            ACTION_CONNECT -> {
+                val request = TunnelServiceCoordinator.consumeRequest()
+                if (request == null) {
+                    fail("missing connect request", null)
+                    return START_NOT_STICKY
+                }
+                try {
+                    enterForeground()
+                } catch (failure: Exception) {
+                    fail("foreground start failed", failure)
+                    return START_NOT_STICKY
+                }
+                val target = executor
+                if (target == null) {
+                    fail("service executor unavailable", null)
+                } else {
+                    target.execute { connect(request) }
+                }
+            }
             ACTION_DISCONNECT -> executor?.execute(::disconnect)
             else -> stopSelf()
         }
@@ -57,79 +80,91 @@ class TunnelVpnService : VpnService() {
         return START_NOT_STICKY
     }
 
-    private fun connect() {
-        val request =
-            TunnelServiceCoordinator.consumeRequest() ?: run {
-                stopSelf()
-                return
-            }
-        enterForeground()
+    private fun connect(request: TunnelServiceCoordinator.StartRequest) {
+        connecting = true
+        Log.i(TAG, "connect requested")
+        try {
+            val controller =
+                LibboxEngine(
+                    context = this,
+                    callbacks =
+                        object : LibboxEngine.Callbacks {
+                            override fun onServiceStop() {
+                                executor?.execute(::teardownAndReportStop)
+                            }
 
-        val controller =
-            LibboxEngine(
-                callbacks =
-                    object : LibboxEngine.Callbacks {
-                        override fun onServiceStop() {
-                            // Engine-initiated stop (e.g. fatal error): tear down
-                            // like the Windows crash watcher would.
-                            executor?.execute(::teardownAndReportStop)
-                        }
+                            override fun openTun(info: LibboxEngine.TunInfo): Int = establishTun(info)
 
-                        override fun openTun(info: LibboxEngine.TunInfo): Int = establishTun(info)
-
-                        override fun protect(fd: Int) {
-                            this@TunnelVpnService.protect(fd)
-                        }
-                    },
-            )
-        engine = controller
-        TunnelServiceCoordinator.registerNetworkResetHook { controller.requestNetworkReset() }
-        val config =
-            SingBoxConfigBuilder
-                .build(
-                    profile = request.profile,
-                    mtu = request.settings.mtu,
-                    includeIPv6 = false,
-                    legacyStack = request.settings.tunStack.legacyName(),
-                    clashApiEndpoint = request.clashApiEndpoint,
-                    clashApiSecret = request.clashApiSecret,
-                ).toString()
-        return try {
+                            override fun protect(fd: Int): Boolean = protect(fd)
+                        },
+                )
+            engine = controller
+            TunnelServiceCoordinator.registerNetworkResetHook { controller.requestNetworkReset() }
+            val config =
+                SingBoxConfigBuilder
+                    .build(
+                        profile = request.profile,
+                        mtu = request.settings.mtu,
+                        includeIPv6 = false,
+                        legacyStack = request.settings.tunStack.legacyName(),
+                        clashApiEndpoint = request.clashApiEndpoint,
+                        clashApiSecret = request.clashApiSecret,
+                    ).toString()
+            Log.i(TAG, "starting engine")
             controller.start(
                 configJson = config,
                 basePath = filesDir.absolutePath,
                 workingPath = filesDir.absolutePath,
                 tempPath = cacheDir.absolutePath,
             )
-        } catch (_: LibboxEngine.EngineStartException) {
-            teardown()
-            TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Failed("engine failed to start"))
-            stopSelf()
-            return
-        }
-        // Windows parity: up to 20 probes, 500 ms apart, against the Clash API.
-        val client = ClashApiClient(endpoint = request.clashApiEndpoint, secret = request.clashApiSecret)
-        var ready = false
-        repeat(READINESS_PROBES) {
-            if (ready) return@repeat
-            if (sleepQuietly(PROBE_INTERVAL_MILLIS)) return@repeat
-            ready =
-                try {
-                    client.probeReady()
-                } catch (_: Exception) {
-                    false
+            Log.i(TAG, "engine started")
+
+            val client = ClashApiClient(endpoint = request.clashApiEndpoint, secret = request.clashApiSecret)
+            val deadline = SystemClock.elapsedRealtime() + READINESS_TIMEOUT_MILLIS
+            var ready = false
+            var probes = 0
+            while (!ready &&
+                probes < READINESS_PROBES &&
+                SystemClock.elapsedRealtime() < deadline
+            ) {
+                if (!controller.isRunning()) break
+                probes += 1
+                ready =
+                    try {
+                        client.probeReady()
+                    } catch (_: Exception) {
+                        false
+                    }
+                if (!ready &&
+                    probes < READINESS_PROBES &&
+                    SystemClock.elapsedRealtime() < deadline &&
+                    sleepQuietly(PROBE_INTERVAL_MILLIS)
+                ) {
+                    break
                 }
+            }
+            if (!ready || !controller.isRunning()) {
+                fail("engine did not become ready", null)
+                return
+            }
+            TunnelServiceCoordinator.registerClashClient(request.clashApiEndpoint, request.clashApiSecret)
+            connecting = false
+            Log.i(TAG, "tunnel ready after $probes probes")
+            TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Connected)
+        } catch (failure: Exception) {
+            fail("engine failed to start", failure)
         }
-        if (!ready) {
-            teardown()
-            TunnelServiceCoordinator.publish(
-                TunnelServiceCoordinator.ServiceEvent.Failed("engine did not become ready"),
-            )
-            stopSelf()
-            return
-        }
-        TunnelServiceCoordinator.registerClashClient(request.clashApiEndpoint, request.clashApiSecret)
-        TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Connected)
+    }
+
+    private fun fail(
+        detail: String,
+        failure: Throwable?,
+    ) {
+        val cause = failure?.javaClass?.name ?: "none"
+        Log.e(TAG, "$detail ($cause)")
+        teardown()
+        TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Failed(detail))
+        stopSelf()
     }
 
     /** Builds the tun interface and hands the fd to the engine. */
@@ -165,6 +200,7 @@ class TunnelVpnService : VpnService() {
     }
 
     private fun teardown() {
+        connecting = false
         TunnelServiceCoordinator.registerNetworkResetHook(null)
         engine?.stop()
         engine = null
@@ -183,6 +219,12 @@ class TunnelVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        if (connecting) {
+            connecting = false
+            TunnelServiceCoordinator.publish(
+                TunnelServiceCoordinator.ServiceEvent.Failed("service destroyed during connect"),
+            )
+        }
         networkMonitor?.stop()
         networkMonitor = null
         executor?.shutdown()
@@ -245,5 +287,7 @@ class TunnelVpnService : VpnService() {
         private const val SESSION_NAME = "Material VPN"
         private const val READINESS_PROBES = 20
         private const val PROBE_INTERVAL_MILLIS = 500L
+        private const val READINESS_TIMEOUT_MILLIS = 60_000L
+        private const val TAG = "MaterialVpnTunnel"
     }
 }

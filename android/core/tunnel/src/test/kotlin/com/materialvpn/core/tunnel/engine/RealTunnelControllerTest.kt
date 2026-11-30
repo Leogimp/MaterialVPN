@@ -8,10 +8,13 @@ import com.materialvpn.core.domain.tunnel.TunnelFailure
 import com.materialvpn.core.domain.tunnel.TunnelStartResult
 import com.materialvpn.core.domain.tunnel.TunnelState
 import com.materialvpn.core.tunnel.demo.FakeClock
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -28,34 +31,43 @@ import org.junit.Test
 class RealTunnelControllerTest {
     private val launchedActions = mutableListOf<String>()
     private var consentIntent: Intent? = null
+    private val controllerScopes = mutableListOf<CoroutineScope>()
 
     /**
      * The service-event collector runs eagerly on an unconfined test
      * dispatcher, so published events are applied synchronously. Production
      * injects a real background scope instead.
      */
-    private fun createController(hasEngine: Boolean = true): RealTunnelController =
-        RealTunnelController(
+    private fun createController(
+        hasEngine: Boolean = true,
+        startupTimeoutMillis: Long = 75_000,
+        dispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(),
+    ): RealTunnelController {
+        val scope = CoroutineScope(dispatcher)
+        controllerScopes += scope
+        return RealTunnelController(
             clock = FakeClock(),
-            scope = CoroutineScope(UnconfinedTestDispatcher()),
+            scope = scope,
             sessionIdGenerator = { SESSION_ID },
             permissionGate = { consentIntent },
             serviceLauncher = { action -> launchedActions.add(action) },
             hasEngine = hasEngine,
             stopTimeoutMillis = 100,
+            startupTimeoutMillis = startupTimeoutMillis,
         )
+    }
+
+    @After
+    fun cancelControllers() {
+        controllerScopes.forEach(CoroutineScope::cancel)
+        controllerScopes.clear()
+    }
 
     @Before
     fun resetCoordinator() {
         TunnelServiceCoordinator.pendingRequest = null
         TunnelServiceCoordinator.clearClashClient()
-    }
-
-    @After
-    fun drainCoordinator() {
-        while (TunnelServiceCoordinator.consumeEvent() != null) {
-            // drop
-        }
+        TunnelServiceCoordinator.clearEvents()
     }
 
     @Test
@@ -95,6 +107,53 @@ class RealTunnelControllerTest {
             assertEquals(1280, request?.settings?.mtu)
             assertEquals(TunStack.GVISOR, request?.settings?.tunStack)
             assertEquals(64, request?.clashApiSecret?.length)
+        }
+
+    @Test
+    fun startupTimeoutEndsPreparationAndRequestsDisconnect() =
+        runTest {
+            val controller =
+                createController(
+                    startupTimeoutMillis = 100,
+                    dispatcher = UnconfinedTestDispatcher(testScheduler),
+                )
+
+            controller.start(profile(), AppSettings())
+            assertEquals(TunnelState.PREPARING, controller.state.value)
+
+            advanceTimeBy(101)
+            runCurrent()
+
+            assertEquals(TunnelState.ERROR, controller.state.value)
+            assertNull(TunnelServiceCoordinator.pendingRequest)
+            assertTrue(launchedActions.contains(TunnelVpnService.ACTION_DISCONNECT))
+        }
+
+    @Test
+    fun serviceStoppedDuringStartupEndsPreparationWithError() =
+        runTest {
+            val controller = createController()
+
+            controller.start(profile(), AppSettings())
+            TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Stopped)
+
+            assertEquals(TunnelState.ERROR, controller.state.value)
+            assertNull(controller.session.value)
+        }
+
+    @Test
+    fun identicalFailureOnRetryIsNotSuppressed() =
+        runTest {
+            val controller = createController()
+            controller.start(profile(), AppSettings())
+            TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Failed("engine failed to start"))
+            assertEquals(TunnelState.ERROR, controller.state.value)
+
+            controller.reset()
+            controller.start(profile(), AppSettings())
+            TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Failed("engine failed to start"))
+
+            assertEquals(TunnelState.ERROR, controller.state.value)
         }
 
     @Test

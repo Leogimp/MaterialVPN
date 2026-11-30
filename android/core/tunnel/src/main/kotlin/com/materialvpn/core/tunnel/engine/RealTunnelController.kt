@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,6 +59,7 @@ class RealTunnelController(
     private val serviceLauncher: ServiceLauncher,
     private val hasEngine: Boolean = LibboxEngine.isAvailable(),
     private val stopTimeoutMillis: Long = STOP_TIMEOUT_MILLIS,
+    private val startupTimeoutMillis: Long = STARTUP_TIMEOUT_MILLIS,
 ) : TunnelController {
     override val mode: TunnelMode = TunnelMode.REAL
 
@@ -92,9 +94,7 @@ class RealTunnelController(
             if (collectorStarted) return
             collectorStarted = true
             scope.launch {
-                TunnelServiceCoordinator.events.collect { event ->
-                    if (event != null) onServiceEvent(event)
-                }
+                TunnelServiceCoordinator.events.collect { event -> onServiceEvent(event) }
             }
         }
     }
@@ -176,6 +176,7 @@ class RealTunnelController(
                 activeProfileName = profile.name.ifEmpty { profile.host }
             }
             serviceLauncher.launch(TunnelVpnService.ACTION_CONNECT)
+            scheduleStartupTimeout(token)
             // The service reports readiness asynchronously; the Connected
             // event publishes the session and moves the state to CONNECTED.
             return TunnelStartResult.Started
@@ -236,6 +237,7 @@ class RealTunnelController(
                 activeProfileName = null
                 _session.value = null
                 TunnelServiceCoordinator.clearClashClient()
+                TunnelServiceCoordinator.clearEvents()
             }
         }
     }
@@ -265,10 +267,15 @@ class RealTunnelController(
                 }
 
                 TunnelServiceCoordinator.ServiceEvent.Stopped -> {
-                    applyEvent(TunnelEvent.STOPPED)
-                    clearActiveSessionLocked()
-                    stopCompleted = stopSignal
-                    stopSignal = null
+                    if (_state.value == TunnelState.PREPARING || _state.value == TunnelState.CONNECTING) {
+                        applyEvent(TunnelEvent.FAILED)
+                        clearActiveSessionLocked()
+                    } else {
+                        applyEvent(TunnelEvent.STOPPED)
+                        clearActiveSessionLocked()
+                        stopCompleted = stopSignal
+                        stopSignal = null
+                    }
                 }
             }
         }
@@ -306,6 +313,26 @@ class RealTunnelController(
                     activeProfileName = null
                     _session.value = null
                 }
+            }
+        }
+    }
+
+    private fun scheduleStartupTimeout(token: Long) {
+        scope.launch {
+            delay(startupTimeoutMillis)
+            val timedOut =
+                synchronized(lock) {
+                    if (generation == token && _state.value == TunnelState.PREPARING) {
+                        applyEvent(TunnelEvent.FAILED)
+                        clearActiveSessionLocked()
+                        TunnelServiceCoordinator.pendingRequest = null
+                        true
+                    } else {
+                        false
+                    }
+                }
+            if (timedOut) {
+                runCatching { serviceLauncher.launch(TunnelVpnService.ACTION_DISCONNECT) }
             }
         }
     }
@@ -377,6 +404,7 @@ class RealTunnelController(
         const val CLASH_API_ENDPOINT = "127.0.0.1:19090"
         const val SECRET_BYTES = 32
         const val STOP_TIMEOUT_MILLIS = 5_000L
+        const val STARTUP_TIMEOUT_MILLIS = 75_000L
         const val SEPARATOR = ""
     }
 }

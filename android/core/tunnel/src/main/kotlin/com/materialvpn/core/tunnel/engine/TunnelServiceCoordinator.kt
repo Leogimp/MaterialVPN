@@ -2,9 +2,9 @@ package com.materialvpn.core.tunnel.engine
 
 import com.materialvpn.core.domain.model.AppSettings
 import com.materialvpn.core.domain.model.VlessProfile
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
  * In-process handoff between [RealTunnelController] and [TunnelVpnService].
@@ -48,10 +48,9 @@ object TunnelServiceCoordinator {
     var networkResetHook: (() -> Unit)? = null
         private set
 
-    private val _events = MutableStateFlow<ServiceEvent?>(null)
+    private val _events = Channel<ServiceEvent>(Channel.UNLIMITED)
 
-    /** Latest service event; the controller consumes and clears it. */
-    val events: StateFlow<ServiceEvent?> = _events.asStateFlow()
+    val events: Flow<ServiceEvent> = _events.receiveAsFlow()
 
     fun consumeRequest(): StartRequest? {
         val request = pendingRequest
@@ -60,13 +59,13 @@ object TunnelServiceCoordinator {
     }
 
     fun publish(event: ServiceEvent) {
-        _events.value = event
+        _events.trySend(event)
     }
 
-    fun consumeEvent(): ServiceEvent? {
-        val event = _events.value
-        _events.value = null
-        return event
+    fun clearEvents() {
+        while (_events.tryReceive().isSuccess) {
+            Unit
+        }
     }
 
     fun registerClashClient(
