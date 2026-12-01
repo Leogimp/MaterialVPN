@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.os.Process
 import io.nekohasekai.libbox.BridgeOptions
 import io.nekohasekai.libbox.BridgeSession
 import io.nekohasekai.libbox.ConnectionOwner
@@ -20,14 +21,21 @@ import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.TunOptions
 import io.nekohasekai.libbox.WIFIState
 import java.io.IOException
+import java.net.InetSocketAddress
 import io.nekohasekai.libbox.NetworkInterface as LibboxNetworkInterface
 import java.net.NetworkInterface as JavaNetworkInterface
+
+internal fun formatInterfaceAddress(
+    hostAddress: String,
+    prefixLength: Int,
+): String = "${hostAddress.substringBefore('%')}/$prefixLength"
 
 internal class AndroidPlatformInterface(
     context: Context,
     private val callbacks: LibboxEngine.Callbacks,
 ) : PlatformInterface {
     private val connectivityManager = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+    private val packageManager = context.applicationContext.packageManager
     private val monitorLock = Any()
     private val defaultInterfaceMonitors = mutableMapOf<InterfaceUpdateListener, ConnectivityManager.NetworkCallback>()
     private var myInterfaceName: String? = null
@@ -113,11 +121,39 @@ internal class AndroidPlatformInterface(
 
     override fun findConnectionOwner(
         ipProtocol: Int,
-        sourceAddress: String?,
+        sourceAddress: String,
         sourcePort: Int,
-        destinationAddress: String?,
+        destinationAddress: String,
         destinationPort: Int,
-    ): ConnectionOwner? = null
+    ): ConnectionOwner {
+        val owner =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val uid =
+                    connectivityManager?.getConnectionOwnerUid(
+                        ipProtocol,
+                        InetSocketAddress(sourceAddress, sourcePort),
+                        InetSocketAddress(destinationAddress, destinationPort),
+                    ) ?: Process.INVALID_UID
+                ConnectionOwner().also { it.userId = uid }
+            } else {
+                Libbox.findConnectionOwner(
+                    ipProtocol,
+                    sourceAddress,
+                    sourcePort,
+                    destinationAddress,
+                    destinationPort,
+                ) ?: ConnectionOwner().also { it.userId = Process.INVALID_UID }
+            }
+        val packages =
+            if (owner.userId != Process.INVALID_UID) {
+                packageManager.getPackagesForUid(owner.userId)
+            } else {
+                null
+            }
+        owner.userName = packages?.firstOrNull().orEmpty()
+        owner.setAndroidPackageNames(StringListIterator(packages?.toList().orEmpty()))
+        return owner
+    }
 
     override fun startNeighborMonitor(listener: io.nekohasekai.libbox.NeighborUpdateListener?) = Unit
 
@@ -177,8 +213,10 @@ internal class AndroidPlatformInterface(
             setName(networkInterface.name)
             setAddresses(
                 StringListIterator(
-                    networkInterface.interfaceAddresses.orEmpty().map { address ->
-                        "${address.address.hostAddress}/${address.networkPrefixLength}"
+                    networkInterface.interfaceAddresses.orEmpty().mapNotNull { address ->
+                        address.address.hostAddress?.let { hostAddress ->
+                            formatInterfaceAddress(hostAddress, address.networkPrefixLength.toInt())
+                        }
                     },
                 ),
             )

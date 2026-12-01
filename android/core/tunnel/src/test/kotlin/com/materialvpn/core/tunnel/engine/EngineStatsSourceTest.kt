@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -27,7 +28,12 @@ class EngineStatsSourceTest {
     @Test
     fun idleWithoutSession() =
         runTest {
-            val source = EngineStatsSource(clock, clientProvider = { null })
+            val source =
+                EngineStatsSource(
+                    clock,
+                    clientProvider = { null },
+                    ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+                )
             val snapshot =
                 source
                     .observe(sessionFlow)
@@ -48,6 +54,7 @@ class EngineStatsSourceTest {
                     clock,
                     clientProvider = { reader },
                     intervalMillis = 1_000,
+                    ioDispatcher = UnconfinedTestDispatcher(testScheduler),
                 )
             val job =
                 launch {
@@ -83,7 +90,13 @@ class EngineStatsSourceTest {
     @Test
     fun unavailableIsEmittedWhenTheReaderIsMissing() =
         runTest {
-            val source = EngineStatsSource(clock, clientProvider = { null }, intervalMillis = 1_000)
+            val source =
+                EngineStatsSource(
+                    clock,
+                    clientProvider = { null },
+                    intervalMillis = 1_000,
+                    ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+                )
             val job =
                 launch {
                     source.observe(sessionFlow).take(3).toList(samples)

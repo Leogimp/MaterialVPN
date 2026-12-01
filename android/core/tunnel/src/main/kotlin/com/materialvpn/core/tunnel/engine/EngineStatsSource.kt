@@ -6,11 +6,14 @@ import com.materialvpn.core.domain.tunnel.TunnelStatsSnapshot
 import com.materialvpn.core.domain.tunnel.TunnelStatsSource
 import com.materialvpn.core.domain.tunnel.TunnelStatsSourceKind
 import com.materialvpn.core.domain.tunnel.TunnelStatsStatus
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /**
@@ -28,6 +31,7 @@ class EngineStatsSource(
     private val clock: ElapsedTimeClock,
     private val clientProvider: () -> TrafficReader?,
     private val intervalMillis: Long = SAMPLE_INTERVAL_MILLIS,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : TunnelStatsSource {
     override fun observe(session: StateFlow<TunnelSession?>): Flow<TunnelStatsSnapshot> =
         session.transformLatest { current ->
@@ -50,12 +54,13 @@ class EngineStatsSource(
                         emit(unavailable(current.sessionId))
                         continue
                     }
-                // The caller collects on a background dispatcher; a failed or
-                // slow poll means missing data, which is distinct from zero
+                // Collectors include main-thread view models, so the blocking
+                // HTTP read must always run off the main dispatcher. A failed
+                // or slow poll means missing data, which is distinct from zero
                 // traffic.
                 val counters =
                     try {
-                        client.traffic()
+                        withContext(ioDispatcher) { client.traffic() }
                     } catch (_: IOException) {
                         emit(unavailable(current.sessionId))
                         continue
