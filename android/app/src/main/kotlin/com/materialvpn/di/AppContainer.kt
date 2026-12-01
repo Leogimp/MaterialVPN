@@ -5,6 +5,7 @@ import android.os.SystemClock
 import com.materialvpn.core.data.di.DataModule
 import com.materialvpn.core.data.persistence.AppDataStore
 import com.materialvpn.core.data.ping.TcpProfilePinger
+import com.materialvpn.core.data.ping.UnderlyingNetworkSocketBinder
 import com.materialvpn.core.data.remote.OkHttpSubscriptionRemoteDataSource
 import com.materialvpn.core.data.remote.SubscriptionRemoteDataSource
 import com.materialvpn.core.domain.repository.ConfigRepository
@@ -54,7 +55,10 @@ class AppContainer(
     val settingsRepository: SettingsRepository =
         DataModule.settingsRepository(snapshotStore, applicationScope)
 
-    val profilePinger: ProfilePinger = TcpProfilePinger()
+    // Probes bind to the underlying network so latency stays real while the
+    // tunnel routes every other app socket through sing-box.
+    val profilePinger: ProfilePinger =
+        TcpProfilePinger(socketBinder = UnderlyingNetworkSocketBinder(context))
 
     val tunnelController: TunnelController =
         RealTunnelController(

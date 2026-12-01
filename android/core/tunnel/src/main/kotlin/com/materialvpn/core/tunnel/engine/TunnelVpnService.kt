@@ -95,7 +95,11 @@ class TunnelVpnService : VpnService() {
 
                             override fun openTun(info: LibboxEngine.TunInfo): Int = establishTun(info)
 
-                            override fun protect(fd: Int): Boolean = protect(fd)
+                            // Qualify explicitly: an unqualified protect(fd)
+                            // here resolves to this object itself and
+                            // recurses until StackOverflowError, which
+                            // silently kills every outbound dial.
+                            override fun protect(fd: Int): Boolean = this@TunnelVpnService.protect(fd)
                         },
                 )
             engine = controller

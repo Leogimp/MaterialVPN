@@ -65,6 +65,10 @@ class LibboxEngine(
                     setWorkingPath(workingPath)
                     setTempPath(tempPath)
                     setDebug(false)
+                    // Work around golang/go#68760 (Android thread stack corruption
+                    // in Go->Java->Go callbacks). Upstream SFA enables this for
+                    // every Android version it supports.
+                    setFixAndroidStack(true)
                 }
             Libbox.setup(setupOptions)
 

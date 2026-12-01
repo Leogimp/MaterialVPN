@@ -105,6 +105,50 @@ class TcpProfilePingerTest {
             assertNull(measurement.latencyMs)
         }
 
+    @Test
+    fun socketBinderRunsBeforeNonLoopbackConnect() =
+        runBlocking {
+            val localAddress = InetAddress.getLocalHost().hostAddress ?: return@runBlocking
+            if (localAddress.startsWith("127.")) return@runBlocking
+            val listening = ServerSocket(0, 1, InetAddress.getByName(localAddress))
+            server = listening
+            val acceptor =
+                thread(isDaemon = true) {
+                    runCatching { listening.accept().close() }
+                }
+            val boundPorts = mutableListOf<Int>()
+
+            val measurement =
+                TcpProfilePinger(
+                    socketBinder = { socket -> boundPorts.add(socket.localPort) },
+                ).measure(vlessProfile(localAddress, listening.localPort))
+
+            acceptor.join(2_000)
+            assertEquals(PingOutcome.SUCCESS, measurement.outcome)
+            assertEquals("binder must see the socket before connect", 1, boundPorts.size)
+        }
+
+    @Test
+    fun loopbackTargetsSkipTheBinder() =
+        runBlocking {
+            val listening = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
+            server = listening
+            val acceptor =
+                thread(isDaemon = true) {
+                    runCatching { listening.accept().close() }
+                }
+            var bound = false
+
+            val measurement =
+                TcpProfilePinger(
+                    socketBinder = { bound = true },
+                ).measure(vlessProfile("127.0.0.1", listening.localPort))
+
+            acceptor.join(2_000)
+            assertEquals(PingOutcome.SUCCESS, measurement.outcome)
+            assertTrue("loopback probe must not be pinned to a network", !bound)
+        }
+
     /**
      * Returns a documentation-only endpoint that behaves as a connect black
      * hole in this environment, or null when the route is refused or
