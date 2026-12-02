@@ -6,14 +6,14 @@ Native Kotlin/Jetpack Compose port of the Windows Material VPN client. The migra
 
 | Phase | Status |
 | --- | --- |
-| Phase 0: decisions and core spike | Blocked: libbox 1.15+ decision and physical-device validation are pending |
+| Phase 0: decisions and core spike | libbox pinned and bundled (`native/libbox`); physical-device validation pending |
 | Phase 1: project skeleton and domain layer | Implemented in this branch; verification is run locally and in CI |
-| Phase 2: tunnel vertical slice | Not started |
-| Phase 3: storage, subscriptions and imports | Not started |
-| Phase 4: UI and feature parity | Foundation theme/status screen only |
+| Phase 2: tunnel vertical slice | Real engine implemented: `VpnService` + libbox engine adapter, consent flow, Clash API stats |
+| Phase 3: storage, subscriptions and imports | Implemented (encrypted snapshot store; Room deferred) |
+| Phase 4: UI and feature parity | Theme, status screen, configs, stats, settings and import flows |
 | Phase 5: hardening and release | CI signing and release automation added; release hardening pending |
 
-The current debug and release APKs are foundation builds. They do **not** declare or start a `VpnService`, route traffic, or connect to a VPN.
+The APKs now ship the real tunnel: a `TunnelVpnService` establishes the tun interface, runs the sing-box engine (libbox, reflective adapter over the pinned AAR in `native/libbox`, consumed by `:core:tunnel` as a local AAR file dependency so its classes and jni libraries are packaged) with the same config shape as the Windows client, probes the Clash API for readiness and feeds live traffic counters to the UI. A network monitor rebinds the engine after default-network changes. Without the libbox AAR the engine reports a clean `ENGINE_FAILURE`; the demo controllers remain under `core.tunnel.demo` for previews and tests.
 
 ## Decisions recorded for Phase 1
 
@@ -27,10 +27,20 @@ The current debug and release APKs are foundation builds. They do **not** declar
 
 ## Open release blockers
 
-1. Obtain a pinned libbox 1.15+ AAR or approve a reproducible source build.
-2. Run the Phase 0 traffic/DNS/socket-protection/shutdown/handoff tests on a physical Android device.
-3. Decide whether to add Google Play distribution alongside direct APK releases.
-4. Resolve the application license and GPL-3.0 corresponding-source obligations before distributing a libbox-linked build.
+1. Run the Phase 0 traffic/DNS/socket-protection/shutdown/handoff tests on a physical Android device.
+2. Decide whether to add Google Play distribution alongside direct APK releases.
+3. Resolve the application license and GPL-3.0 corresponding-source obligations before distributing a libbox-linked build.
+
+## libbox AAR provenance
+
+`native/libbox/libbox.aar` is built from source with a pinned toolchain; `tools/build-libbox.sh` reproduces it and CI re-runs the build, comparing entry-level content (native libraries, manifest, proguard rules and the generated bindings' API surface) against the committed artifact — the AAR zip container itself is not byte-reproducible, so a whole-file hash would false-fail across machines:
+
+- sing-box v1.14.6, module `./experimental/libbox`
+- Build tags: `with_gvisor,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0`
+- gomobile v0.1.12 (SagerNet fork), `-androidapi 24`, ABIs `arm64-v8a, armeabi-v7a, x86_64` (per-ABI binds merged with sing-box `merge_aar`)
+- Go 1.26.11, Android NDK 27.1.12297006, JDK 17, `GOFLAGS="-p=1"`, `GOGC=40`
+- Checksum file: `native/libbox/libbox.sha256`
+- CI verifies every push with the `libbox-verify` job (`tools/build-libbox.sh --verify`)
 
 ## Build
 
@@ -38,7 +48,7 @@ Prerequisites:
 
 - JDK 17
 - Android SDK with API 36 and Build-Tools 36.0.0
-- Android NDK 27.1.12297006 for the later native libbox pipeline
+- Android NDK 27.1.12297006 for the libbox build pipeline (`tools/build-libbox.sh`)
 
 From this directory:
 
@@ -93,21 +103,22 @@ The following checks pass locally:
 
 - `spotlessCheck`
 - `:core:domain:test` — 82 tests
+- `:core:tunnel:test` — 39 tests
 - `:app:assembleDebug`
 - `:app:lintDebug`
 - `:app:assembleRelease`
 - `:app:lintRelease`
 
-The GitHub Actions CI workflow runs formatting, domain tests, debug APK assembly and lint. Tagged Android releases additionally build and lint the release variant, then sign and verify the APK before publishing it to GitHub Releases.
+The GitHub Actions CI workflow runs formatting, domain tests, debug APK assembly and lint, plus a `libbox-verify` job that rebuilds the pinned AAR and compares its sha256 with the committed checksum. Tagged Android releases additionally build and lint the release variant, then sign and verify the APK before publishing it to GitHub Releases.
 
 ## Module roadmap
 
 - `:app` — Compose UI, ViewModels and Android entry points.
 - `:core:domain` — profile parsing, config generation, subscription parsing, deduplication and tunnel state rules.
 - `:core:data` — Room, DataStore, Keystore encryption and repositories (Phase 3).
-- `:core:tunnel` — `VpnService`, libbox engine, platform interface and network monitor (Phase 2).
+- `:core:tunnel` — `VpnService`, libbox engine, platform interface, network monitor and stats source.
 - `:benchmark` — device performance and handoff measurements (Phase 0/5).
-- `:native:libbox` — pinned AAR/source-build inputs, ABI packaging and checksums (Phase 0).
+- `native/libbox` — pinned AAR binary, sha256 checksum and reproducible build script (`tools/build-libbox.sh`); consumed by `:core:tunnel` as a local AAR dependency.
 
 ## Security notes
 

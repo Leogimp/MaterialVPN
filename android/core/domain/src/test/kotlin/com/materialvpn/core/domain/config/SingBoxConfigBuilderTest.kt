@@ -58,6 +58,22 @@ class SingBoxConfigBuilderTest {
         assertEquals("shadowtls-out", outbounds[1].jsonObject.string("detour"))
     }
 
+    @Test
+    fun clashApiBlockIsEmittedOnlyWhenRequested() {
+        val withClash =
+            SingBoxConfigBuilder.build(
+                profile = parseProfile(REALITY_LINK),
+                clashApiEndpoint = "127.0.0.1:19090",
+                clashApiSecret = "secret",
+            )
+        val clash = withClash.jsonObject("experimental").jsonObject("clash_api")
+        assertEquals("127.0.0.1:19090", clash.string("external_controller"))
+        assertEquals("secret", clash.string("secret"))
+
+        val withoutSecret = SingBoxConfigBuilder.build(parseProfile(REALITY_LINK), clashApiEndpoint = "127.0.0.1:19090")
+        assertTrue(withoutSecret.jsonObject("experimental").jsonObject("clash_api")["secret"] == null)
+    }
+
     private fun JsonObject.string(key: String): String = getValue(key).jsonPrimitive.content
 
     private fun JsonObject.int(key: String): Int = getValue(key).jsonPrimitive.int

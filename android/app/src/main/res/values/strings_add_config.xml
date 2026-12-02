@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_config_title">Add config</string>
+    <string name="add_config_import_options">Import options</string>
+    <string name="add_config_input_label">Config link or subscription URL</string>
+    <string name="add_config_input_hint">vless:// · ss:// · subscription URL</string>
+    <string name="add_config_or_paste">or paste a link</string>
+    <string name="add_config_add">Add</string>
+    <string name="add_config_cancel">Cancel</string>
+    <string name="add_config_scan_qr">Scan QR code</string>
+    <string name="add_config_import_file">From file</string>
+    <string name="add_config_import_clipboard">From clipboard</string>
+    <string name="add_config_blank_input">Paste a vless://, ss:// or http(s):// link first</string>
+    <string name="add_config_read_too_large">The selected file is too large to import.</string>
+    <string name="add_config_read_unreadable">The selected file could not be read.</string>
+    <string name="add_config_clipboard_unavailable">Clipboard text is unavailable.</string>
+    <string name="add_config_invalid_profile_link">The profile link is invalid.</string>
+    <string name="add_config_invalid_subscription_url">The subscription URL is invalid.</string>
+    <string name="add_config_duplicate">This config is already in your library.</string>
+    <string name="add_config_storage_failed">Couldn\'t save the config. Try again.</string>
+    <string name="add_config_qr_imported">QR code imported. Press Add to confirm.</string>
+    <string name="add_config_import_success">Imported. Press Add to confirm.</string>
+</resources>

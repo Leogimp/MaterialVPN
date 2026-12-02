@@ -14,3 +14,9 @@ android/.idea/
 android/captures/
 *.jks
 *.keystore
+
+# Desktop release build output
+release/
+
+# Local machine build config
+local.properties
