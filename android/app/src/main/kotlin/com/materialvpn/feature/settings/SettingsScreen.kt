@@ -156,6 +156,8 @@ private fun SaveButton(
 /**
  * Opt-in beta feedback card mirroring the Windows "Protelemetry" card: the
  * commitment text, what is (and is not) shared, and an immediate-save switch.
+ * The collector endpoint is not user-editable; the built-in self-hosted
+ * default applies.
  */
 @Composable
 private fun ProtelemetryCard(
@@ -194,25 +196,6 @@ private fun ProtelemetryCard(
                 onCheckedChange = { enabled -> onEvent(SettingsEvent.TelemetryToggled(enabled)) },
             )
         }
-        TextField(
-            value = state.telemetryEndpoint,
-            onValueChange = { value -> onEvent(SettingsEvent.TelemetryEndpointChanged(value)) },
-            label = { Text(stringResource(R.string.settings_protelemetry_endpoint_label)) },
-            isError = state.telemetryEndpointError,
-            supportingText = {
-                Text(
-                    text =
-                        if (state.telemetryEndpointError) {
-                            stringResource(R.string.settings_protelemetry_endpoint_error)
-                        } else {
-                            stringResource(R.string.settings_protelemetry_endpoint_hint)
-                        },
-                )
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        )
     }
 }
 

@@ -17,9 +17,6 @@
     <string name="settings_protelemetry_heading">Help improve the beta</string>
     <string name="settings_protelemetry_body">Material VPN is in beta and we are committed to improving it. If you opt in, the client shares anonymous battery usage and logs of connection failures caused by the client itself to our self-hosted OpenTelemetry server — never your server addresses, credentials or traffic. This is off by default.</string>
     <string name="settings_protelemetry_toggle">Share beta feedback</string>
-    <string name="settings_protelemetry_endpoint_label">Collector endpoint</string>
-    <string name="settings_protelemetry_endpoint_hint">OTLP/HTTP base URL, e.g. https://otel.example.tld:4318. Plain http is only accepted for localhost.</string>
-    <string name="settings_protelemetry_endpoint_error">Invalid collector URL: expected an absolute http(s) address with a hostname and optional port.</string>
     <string name="settings_feedback_enabled">Beta feedback enabled</string>
     <string name="settings_feedback_disabled">Beta feedback disabled</string>
     <string name="settings_about_title">About</string>

@@ -531,9 +531,6 @@
                                           IsChecked="{Binding TelemetryEnabled}"
                                           AutomationProperties.Name="Share beta feedback"/>
                             </Grid>
-                            <TextBlock Text="Collector endpoint" FontSize="13.5" FontWeight="Medium" Margin="0,14,0,5"/>
-                            <TextBox Text="{Binding TelemetryEndpoint, UpdateSourceTrigger=PropertyChanged}"
-                                     ToolTip="Self-hosted OpenTelemetry collector (OTLP/HTTP) base URL"/>
                         </StackPanel>
                     </Border>
 

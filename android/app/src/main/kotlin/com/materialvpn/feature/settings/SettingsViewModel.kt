@@ -8,10 +8,8 @@ import com.materialvpn.core.domain.repository.DataFailure
 import com.materialvpn.core.domain.repository.SettingsDataState
 import com.materialvpn.core.domain.repository.SettingsRepository
 import com.materialvpn.core.domain.repository.SettingsSaveResult
-import com.materialvpn.core.domain.telemetry.ProtelemetryInputValidator
 import com.materialvpn.core.domain.tunnel.TunnelMode
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,7 +36,6 @@ class SettingsViewModel(
 
     private var saveJob: Job? = null
     private var toggleJob: Job? = null
-    private var endpointSaveJob: Job? = null
     private var hasLoaded = false
 
     init {
@@ -55,11 +52,6 @@ class SettingsViewModel(
                                 mtuText = if (hasLoaded) current.mtuText else settings.mtu.toString(),
                                 selectedStack = settings.tunStack,
                                 telemetryEnabled = settings.telemetryEnabled,
-                                // Like the MTU field: seeded once, so a collector
-                                // URL being typed is never clobbered by a
-                                // later repository emission.
-                                telemetryEndpoint =
-                                    if (hasLoaded) current.telemetryEndpoint else settings.telemetryEndpoint,
                             )
                         }
                         hasLoaded = true
@@ -78,7 +70,6 @@ class SettingsViewModel(
             is SettingsEvent.MtuChanged -> onMtuChanged(event.value)
             is SettingsEvent.StackChanged -> _state.update { it.copy(selectedStack = event.stack) }
             is SettingsEvent.TelemetryToggled -> onTelemetryToggled(event.enabled)
-            is SettingsEvent.TelemetryEndpointChanged -> onTelemetryEndpointChanged(event.value)
             SettingsEvent.Save -> save()
             SettingsEvent.DismissMessage -> _state.update { it.copy(message = null) }
         }
@@ -136,48 +127,6 @@ class SettingsViewModel(
             }
     }
 
-    /**
-     * Self-hosted OTLP collector URL; debounced-save while typing so a paste
-     * does not rewrite the encrypted snapshot on every keystroke. The value
-     * is validated again at export time; an invalid URL simply never sends.
-     */
-    private fun onTelemetryEndpointChanged(value: String) {
-        // Strict format gate: an endpoint that does not validate is never
-        // persisted, so nothing unvalidated can reach the HTTP layer.
-        val valid = ProtelemetryInputValidator.validEndpoint(value)
-        _state.update { it.copy(telemetryEndpoint = value, telemetryEndpointError = !valid) }
-        endpointSaveJob?.cancel()
-        if (!valid) return
-        endpointSaveJob =
-            viewModelScope.launch {
-                delay(ENDPOINT_SAVE_DEBOUNCE)
-                if (ProtelemetryInputValidator.validEndpoint(_state.value.telemetryEndpoint)) {
-                    persistTelemetry { settings -> settings.copy(telemetryEndpoint = value.trim()) }
-                }
-            }
-    }
-
-    /** Persists only a telemetry-related change on the repository's current settings. */
-    private suspend fun persistTelemetry(transform: (AppSettings) -> AppSettings) {
-        val current = settingsRepository.state.value
-        val result =
-            if (current is SettingsDataState.Ready) {
-                settingsRepository.save(transform(current.settings))
-            } else {
-                SettingsSaveResult.Failure(DataFailure.IO_ERROR)
-            }
-        _state.update { state ->
-            state.copy(
-                message =
-                    when (result) {
-                        SettingsSaveResult.Saved -> state.message
-                        is SettingsSaveResult.Failure ->
-                            ScreenMessage(ScreenMessageKey.SAVE_FAILED, ScreenMessageTone.ERROR)
-                    },
-            )
-        }
-    }
-
     private fun save() {
         val current = _state.value
         if (current.isSaving) return
@@ -233,7 +182,6 @@ class SettingsViewModel(
         super.onCleared()
         saveJob?.cancel()
         toggleJob?.cancel()
-        endpointSaveJob?.cancel()
     }
 }
 
@@ -244,6 +192,3 @@ private fun isValidMtu(text: String): Boolean {
 
 /** The MTU field accepts at most five digits, like the Windows entry box. */
 private const val MTU_INPUT_MAX_LENGTH = 5
-
-/** Debounce for persisting the collector URL while the user is typing. */
-private const val ENDPOINT_SAVE_DEBOUNCE = 500L

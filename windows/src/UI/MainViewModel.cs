@@ -309,32 +309,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Self-hosted OTLP collector base URL; saved live while typing.
-    /// Strict format gate: a value that does not validate is never persisted,
-    /// so nothing unvalidated can reach the HTTP layer.</summary>
-    public string TelemetryEndpoint
-    {
-        get => _settings.TelemetryEndpoint;
-        set
-        {
-            var value2 = value?.Trim() ?? "";
-            if (_settings.TelemetryEndpoint == value2) return;
-            if (!VpnCore.ProtelemetryInputValidator.ValidEndpoint(value2))
-            {
-                if (!string.IsNullOrEmpty(value2))
-                {
-                    Status = "Invalid collector URL: expected an absolute http(s) address with a hostname and optional port";
-                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TelemetryEndpoint)));
-                    return;
-                }
-            }
-            _settings.TelemetryEndpoint = value2;
-            _settings.Save();
-            if (Status.StartsWith("Invalid collector URL", StringComparison.Ordinal)) Status = "";
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TelemetryEndpoint)));
-        }
-    }
-
     // ----- add config panel -----
 
     public bool IsAddOpen
