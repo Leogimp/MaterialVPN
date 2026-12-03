@@ -9,6 +9,24 @@ public sealed class AppSettings
     public int Mtu { get; set; } = 1400;
     public string Stack { get; set; } = "system";
 
+    /// <summary>Opt-in beta feedback ("Protelemetry"). Off by default; when on,
+    /// battery samples and client-caused connection-failure logs are shared.</summary>
+    public bool TelemetryEnabled { get; set; } = false;
+
+    /// <summary>Self-hosted OpenTelemetry collector (OTLP/HTTP) base URL.
+    /// Empty disables uploading (nothing is collected either while the toggle
+    /// is off).</summary>
+    public string TelemetryEndpoint { get; set; } = "https://telem.localcon.space";
+
+    /// <summary>Bearer token for the telemetry collector. Kept out of the UI
+    /// on purpose; set it here or via a secret store, never in source.</summary>
+    public string TelemetryToken { get; set; } = "";
+
+    /// <summary>Anonymous install fingerprint: a random GUID generated once per
+    /// install and sent as an OTLP resource attribute so the backend can
+    /// attribute feedback to a client without collecting device identifiers.</summary>
+    public string TelemetryFingerprint { get; set; } = "";
+
     private static string FilePath => Path.Combine(AppPaths.DataDirectory, "settings.json");
 
     public static AppSettings Load()
@@ -16,10 +34,22 @@ public sealed class AppSettings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+            {
+                var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+                if (string.IsNullOrWhiteSpace(loaded.TelemetryFingerprint))
+                {
+                    // First load on a fresh install: generate the anonymous
+                    // fingerprint once and persist it immediately.
+                    loaded.TelemetryFingerprint = Guid.NewGuid().ToString();
+                    loaded.Save();
+                }
+                return loaded;
+            }
         }
         catch (Exception) { }
-        return new AppSettings();
+        var fresh = new AppSettings { TelemetryFingerprint = Guid.NewGuid().ToString() };
+        fresh.Save();
+        return fresh;
     }
 
     public void Save()

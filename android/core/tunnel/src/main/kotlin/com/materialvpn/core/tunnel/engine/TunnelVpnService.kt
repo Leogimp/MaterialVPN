@@ -167,7 +167,9 @@ class TunnelVpnService : VpnService() {
         val cause = failure?.javaClass?.name ?: "none"
         Log.e(TAG, "$detail ($cause)")
         teardown()
-        TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Failed(detail))
+        TunnelServiceCoordinator.publish(
+            TunnelServiceCoordinator.ServiceEvent.Failed(detail, failure?.javaClass?.name),
+        )
         stopSelf()
     }
 

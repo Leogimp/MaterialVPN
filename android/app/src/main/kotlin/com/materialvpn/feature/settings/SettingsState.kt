@@ -12,6 +12,9 @@ data class SettingsUiState(
     val dataDirectory: String = "",
     val tunnelMode: TunnelMode = TunnelMode.DEMO,
     val engineAvailable: Boolean = true,
+    val telemetryEnabled: Boolean = false,
+    val telemetryEndpoint: String = "",
+    val telemetryEndpointError: Boolean = false,
     val message: ScreenMessage? = null,
 )
 
@@ -22,6 +25,16 @@ sealed interface SettingsEvent {
 
     data class StackChanged(
         val stack: TunStack,
+    ) : SettingsEvent
+
+    /** Opt-in beta feedback ("Protelemetry"); saved immediately. */
+    data class TelemetryToggled(
+        val enabled: Boolean,
+    ) : SettingsEvent
+
+    /** Self-hosted OTLP collector base URL; debounced-save while typing. */
+    data class TelemetryEndpointChanged(
+        val value: String,
     ) : SettingsEvent
 
     data object Save : SettingsEvent
@@ -41,4 +54,6 @@ enum class ScreenMessageKey {
     SAVED,
     SAVE_FAILED,
     LOAD_FAILED,
+    FEEDBACK_ENABLED,
+    FEEDBACK_DISABLED,
 }

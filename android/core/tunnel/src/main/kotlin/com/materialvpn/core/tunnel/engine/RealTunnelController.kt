@@ -86,6 +86,14 @@ class RealTunnelController(
     private val _session = MutableStateFlow<TunnelSession?>(null)
     override val session: StateFlow<TunnelSession?> = _session.asStateFlow()
 
+    /**
+     * Last failure signal, published alongside the state transitions for
+     * observers that must not compete for [TunnelServiceCoordinator.events]
+     * (a single-consumer channel owned by the controller's collector).
+     */
+    private val _lastFailure = MutableStateFlow<TunnelFailureSignal?>(null)
+    val lastFailure: StateFlow<TunnelFailureSignal?> = _lastFailure.asStateFlow()
+
     private var collectorStarted = false
 
     /** Listen for service events once, on the injected scope. */
@@ -140,6 +148,7 @@ class RealTunnelController(
                 if (!hasEngine) {
                     applyEvent(TunnelEvent.START)
                     applyEvent(TunnelEvent.FAILED)
+                    _lastFailure.value = TunnelFailureSignal(detail = "engine not bundled", cause = null)
                     return TunnelStartResult.Failed(TunnelFailure.ENGINE_FAILURE)
                 }
                 generation += 1
@@ -254,6 +263,8 @@ class RealTunnelController(
                 }
 
                 is TunnelServiceCoordinator.ServiceEvent.Failed -> {
+                    _lastFailure.value =
+                        TunnelFailureSignal(detail = event.detail, cause = event.cause)
                     if (_state.value == TunnelState.CONNECTED || _state.value == TunnelState.RECONNECTING) {
                         applyEvent(TunnelEvent.CONNECTION_LOST)
                     } else {
@@ -326,6 +337,8 @@ class RealTunnelController(
                         applyEvent(TunnelEvent.FAILED)
                         clearActiveSessionLocked()
                         TunnelServiceCoordinator.pendingRequest = null
+                        _lastFailure.value =
+                            TunnelFailureSignal(detail = "engine did not become ready", cause = null)
                         true
                     } else {
                         false
@@ -408,3 +421,9 @@ class RealTunnelController(
         const val SEPARATOR = ""
     }
 }
+
+/** Client-side failure description for observers; never contains secrets. */
+data class TunnelFailureSignal(
+    val detail: String,
+    val cause: String?,
+)

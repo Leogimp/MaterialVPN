@@ -41,7 +41,8 @@ class AppDataStoreTest {
     @Test
     fun tamperedStoredBytesLoadAsCorruptData() =
         runBlocking {
-            store.write(snapshotWithManualProfile())
+            val written = snapshotWithManualProfile()
+            store.write(written)
             val stored = dataStore.storedBytes
             stored[stored.size - 1] = (stored[stored.size - 1].toInt() xor 1).toByte()
             dataStore.storedBytes = stored
@@ -55,7 +56,8 @@ class AppDataStoreTest {
     @Test
     fun missingKeyLoadsAsKeyInvalidated() =
         runBlocking {
-            store.write(snapshotWithManualProfile())
+            val written = snapshotWithManualProfile()
+            store.write(written)
             keyProvider.unavailable = true
 
             assertEquals(
@@ -80,8 +82,9 @@ class AppDataStoreTest {
     fun sequentialMutationLockAllowsBackToBackSections() =
         runBlocking {
             store.withMutationLock { store.load() }
-            store.withMutationLock { store.write(snapshotWithManualProfile()) }
-            assertEquals(SnapshotLoadResult.Data(snapshotWithManualProfile()), store.load())
+            val snapshot = snapshotWithManualProfile()
+            store.withMutationLock { store.write(snapshot) }
+            assertEquals(SnapshotLoadResult.Data(snapshot), store.load())
         }
 
     private fun snapshotWithManualProfile(name: String = "Demo VLESS"): AppDataSnapshot {

@@ -66,6 +66,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly SubscriptionService _subs = new();
     private readonly CoreController _core = new();
     private readonly AppSettings _settings = AppSettings.Load();
+    private readonly TelemetryService _telemetry;
     private readonly DispatcherTimer _durationTimer;
 
     private CancellationTokenSource? _trafficCts;
@@ -114,6 +115,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         _mtuText = _settings.Mtu.ToString();
         _selectedStack = string.IsNullOrEmpty(_settings.Stack) ? "system" : _settings.Stack;
+        _telemetry = new TelemetryService(_settings, _core);
 
         _core.StateChanged += (_, s) => Application.Current?.Dispatcher?.Invoke(() => OnCoreState(s));
         _durationTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -289,6 +291,48 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         get => _selectedStack;
         set { _selectedStack = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedStack))); }
+    }
+
+    /// <summary>Opt-in beta feedback toggle (Protelemetry). Saves immediately
+    /// and starts/stops all telemetry collection; off by default.</summary>
+    public bool TelemetryEnabled
+    {
+        get => _settings.TelemetryEnabled;
+        set
+        {
+            if (_settings.TelemetryEnabled == value) return;
+            _settings.TelemetryEnabled = value;
+            _settings.Save();
+            _telemetry.SetEnabled(value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TelemetryEnabled)));
+            Status = value ? "Beta feedback enabled" : "Beta feedback disabled";
+        }
+    }
+
+    /// <summary>Self-hosted OTLP collector base URL; saved live while typing.
+    /// Strict format gate: a value that does not validate is never persisted,
+    /// so nothing unvalidated can reach the HTTP layer.</summary>
+    public string TelemetryEndpoint
+    {
+        get => _settings.TelemetryEndpoint;
+        set
+        {
+            var value2 = value?.Trim() ?? "";
+            if (_settings.TelemetryEndpoint == value2) return;
+            if (!VpnCore.ProtelemetryInputValidator.ValidEndpoint(value2))
+            {
+                if (!string.IsNullOrEmpty(value2))
+                {
+                    Status = "Invalid collector URL: expected an absolute http(s) address with a hostname and optional port";
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TelemetryEndpoint)));
+                    return;
+                }
+            }
+            _settings.TelemetryEndpoint = value2;
+            _settings.Save();
+            if (Status.StartsWith("Invalid collector URL", StringComparison.Ordinal)) Status = "";
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TelemetryEndpoint)));
+        }
     }
 
     // ----- add config panel -----
@@ -542,6 +586,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             StopMonitors();
             _subs.Dispose();
+            try { _telemetry.Dispose(); } catch { }
             try { _core.Dispose(); } catch { }
         }
         catch

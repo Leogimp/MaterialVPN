@@ -513,6 +513,32 @@
 
                     <Border Style="{StaticResource CardStyle}" Padding="20,18" Margin="0,12,0,0">
                         <StackPanel>
+                            <TextBlock Text="Protelemetry" Style="{StaticResource LabelMediumStyle}"
+                                       Foreground="{StaticResource BrushPrimary}"/>
+                            <Grid Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Help improve the beta" FontSize="13.5" FontWeight="Medium"/>
+                                    <TextBlock Text="Material VPN is in beta and we are committed to improving it. If you opt in, the client shares anonymous battery usage and logs of connection failures caused by the client itself to our self-hosted OpenTelemetry server — never your server addresses, credentials or traffic. This is off by default."
+                                               FontSize="12" TextWrapping="Wrap"
+                                               Foreground="{StaticResource BrushOutline}" Margin="0,4,12,0"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" VerticalAlignment="Center"
+                                          Style="{StaticResource SwitchStyle}"
+                                          IsChecked="{Binding TelemetryEnabled}"
+                                          AutomationProperties.Name="Share beta feedback"/>
+                            </Grid>
+                            <TextBlock Text="Collector endpoint" FontSize="13.5" FontWeight="Medium" Margin="0,14,0,5"/>
+                            <TextBox Text="{Binding TelemetryEndpoint, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Self-hosted OpenTelemetry collector (OTLP/HTTP) base URL"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Padding="20,18" Margin="0,12,0,0">
+                        <StackPanel>
                             <TextBlock Text="About" Style="{StaticResource LabelMediumStyle}"
                                        Foreground="{StaticResource BrushPrimary}"/>
                             <Grid Margin="0,12,0,0">

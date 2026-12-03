@@ -9,12 +9,19 @@ import com.materialvpn.core.data.persistence.EncryptedAppDataSerializer
 import com.materialvpn.core.data.remote.SubscriptionRemoteDataSource
 import com.materialvpn.core.data.repository.ConfigRepositoryImpl
 import com.materialvpn.core.data.repository.SettingsRepositoryImpl
+import com.materialvpn.core.data.telemetry.AndroidBatterySampler
+import com.materialvpn.core.data.telemetry.OtlpHttpTransport
+import com.materialvpn.core.data.telemetry.ProtelemetryReporter
 import com.materialvpn.core.domain.repository.ConfigRepository
 import com.materialvpn.core.domain.repository.SettingsRepository
+import com.materialvpn.core.domain.tunnel.TunnelState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Manual composition helpers for `:core:data`. The application composition
@@ -58,4 +65,29 @@ object DataModule {
         store: AppDataStore,
         applicationScope: CoroutineScope,
     ): SettingsRepository = SettingsRepositoryImpl(store = store, scope = applicationScope)
+
+    /**
+     * Opt-in beta telemetry ("Protelemetry"). Battery sampler and OTLP
+     * transport are platform-specific; the reporter itself is testable.
+     */
+    fun protelemetryReporter(
+        context: Context,
+        settingsRepository: SettingsRepository,
+        tunnelState: StateFlow<TunnelState>,
+        tunnelFailureDetails: Flow<String>,
+        applicationScope: CoroutineScope,
+        bearerTokenFallback: String = "",
+        clientVersion: String = "",
+    ): ProtelemetryReporter =
+        ProtelemetryReporter(
+            settingsRepository = settingsRepository,
+            tunnelState = tunnelState,
+            tunnelFailureDetails = tunnelFailureDetails,
+            scope = applicationScope,
+            batterySampler = AndroidBatterySampler(context),
+            transport = OtlpHttpTransport(),
+            failureGrace = 250.milliseconds,
+            bearerTokenFallback = bearerTokenFallback,
+            clientVersion = clientVersion,
+        )
 }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The instrumented telemetry tests open a loopback server socket and
+         POST plain-http OTLP JSON over it. The test APK does not inherit the
+         app's network security config, so cleartext is enabled for the test
+         process only. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application android:usesCleartextTraffic="true" />
+</manifest>

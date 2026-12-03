@@ -40,6 +40,24 @@ class SettingsRepositoryImpl(
             // The repository accepts only valid settings; nothing is persisted.
             return SettingsSaveResult.Failure(DataFailure.IO_ERROR)
         }
+        // A blank incoming fingerprint never wipes the published one; when
+        // nothing was published yet, seed a fresh one so it is never wiped
+        // by a later partial save either.
+        val current = _state.value
+        val effectiveSettings =
+            if (settings.telemetryFingerprint.isBlank()) {
+                val published = (current as? SettingsDataState.Ready)?.settings?.telemetryFingerprint.orEmpty()
+                settings.copy(
+                    telemetryFingerprint =
+                        published.ifBlank {
+                            java.util.UUID
+                                .randomUUID()
+                                .toString()
+                        },
+                )
+            } else {
+                settings
+            }
         return store.withMutationLock {
             val current =
                 when (val loaded = store.load()) {
@@ -52,11 +70,11 @@ class SettingsRepositoryImpl(
             val updated =
                 buildSnapshot(
                     library = current.toLibrary(),
-                    settings = settings,
+                    settings = effectiveSettings,
                 )
             when (store.write(updated)) {
                 is SnapshotWriteResult.Persisted -> {
-                    _state.value = SettingsDataState.Ready(settings)
+                    _state.value = SettingsDataState.Ready(effectiveSettings)
                     SettingsSaveResult.Saved
                 }
                 is SnapshotWriteResult.Failure -> SettingsSaveResult.Failure(DataFailure.IO_ERROR)
@@ -65,6 +83,8 @@ class SettingsRepositoryImpl(
     }
 
     private suspend fun initialize() {
+        // AppSettings self-generates the anonymous fingerprint when the stored
+        // snapshot does not carry one, so a fresh install gets one for free.
         when (val loaded = store.load()) {
             is SnapshotLoadResult.Empty -> _state.value = SettingsDataState.Ready(AppSettings())
             is SnapshotLoadResult.Data -> _state.value = SettingsDataState.Ready(loaded.snapshot.toSettings())

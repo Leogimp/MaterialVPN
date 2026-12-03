@@ -1,5 +1,7 @@
 package com.materialvpn.core.domain.model
 
+import java.util.UUID
+
 enum class TunStack {
     SYSTEM,
     GVISOR,
@@ -9,7 +11,27 @@ enum class TunStack {
 data class AppSettings(
     val mtu: Int = 1400,
     val tunStack: TunStack = TunStack.SYSTEM,
-)
+    /** Opt-in beta feedback ("Protelemetry"); off by default. */
+    val telemetryEnabled: Boolean = false,
+    /** Self-hosted OpenTelemetry collector (OTLP/HTTP) base URL. */
+    val telemetryEndpoint: String = DEFAULT_TELEMETRY_ENDPOINT,
+    /**
+     * Bearer token for the collector. Empty by default; the release build
+     * injects it (BuildConfig) so the secret never lives in source control.
+     */
+    val telemetryToken: String = "",
+    /**
+     * Anonymous install fingerprint: a random UUID generated once per install
+     * (at construction when not loaded from storage) and sent as an OTLP
+     * resource attribute so the backend can attribute feedback to a client
+     * without collecting any device identifier.
+     */
+    val telemetryFingerprint: String = UUID.randomUUID().toString(),
+) {
+    companion object {
+        const val DEFAULT_TELEMETRY_ENDPOINT = "https://telem.localcon.space"
+    }
+}
 
 object SettingsValidator {
     const val MIN_MTU = 128

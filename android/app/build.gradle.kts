@@ -14,6 +14,27 @@ android {
         versionCode = 10
         versionName = "0.2.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Telemetry collector bearer token: injected from the environment or
+        // a git-ignored gradle property so the secret never enters source
+        // control. Rotate by rebuilding with a new token value.
+        //
+        // SECURITY: this makes the token a plaintext dex constant — anyone
+        // who decompiles the APK can extract it and POST to the collector
+        // with any fingerprint. Acceptable only because the collector must
+        // additionally rate-limit per fingerprint server-side; prefer a
+        // per-install server-minted token before treating it as the sole
+        // upload gate. The value is escaped so it cannot corrupt the
+        // generated Kotlin literal at build time.
+        val telemetryToken =
+            providers
+                .environmentVariable("MATERIALVPN_TELEMETRY_TOKEN")
+                .orElse(providers.gradleProperty("materialvpnTelemetryToken"))
+                .orElse("")
+                .get()
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+        buildConfigField("String", "TELEMETRY_BEARER_TOKEN", "\"$telemetryToken\"")
     }
 
     buildTypes {
@@ -31,6 +52,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     // Release distribution builds per-ABI APKs (arm64-v8a, armeabi-v7a) plus a
