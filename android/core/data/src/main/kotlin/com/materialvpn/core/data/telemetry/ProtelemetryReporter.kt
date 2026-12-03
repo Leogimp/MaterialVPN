@@ -214,7 +214,8 @@ class ProtelemetryReporter(
                     if (!enabled) return@withLock null
                     if (logBuffer.isEmpty() && batteryBuffer.isEmpty()) return@withLock null
                     val nowMillis = timeMillis()
-                    val waitMillis = minFlushIntervalMillis * minOf(1 shl minOf(sendFailures, 4), MAX_BACKOFF_MULTIPLIER)
+                    val waitMillis =
+                        minFlushIntervalMillis * minOf(1 shl minOf(sendFailures, 4), MAX_BACKOFF_MULTIPLIER)
                     val last = lastSendAtMillis
                     if (last != null && nowMillis - last < waitMillis) return@withLock null
                     lastSendAtMillis = nowMillis
@@ -235,9 +236,11 @@ class ProtelemetryReporter(
             val fingerprint =
                 fingerprintRaw?.takeIf { ProtelemetryInputValidator.validFingerprint(it) } ?: "unset"
 
-            val sentLogs = logs.isEmpty() || transport.post("$endpoint/v1/logs", otlpJson.logs(logs, fingerprint), token)
+            val sentLogs =
+                logs.isEmpty() || transport.post("$endpoint/v1/logs", otlpJson.logs(logs, fingerprint), token)
             val sentBattery =
-                battery.isEmpty() || transport.post("$endpoint/v1/metrics", otlpJson.metrics(battery, fingerprint), token)
+                battery.isEmpty() ||
+                    transport.post("$endpoint/v1/metrics", otlpJson.metrics(battery, fingerprint), token)
 
             mutex.withLock {
                 if (sentLogs) logBuffer.removeAll(logs.toSet())

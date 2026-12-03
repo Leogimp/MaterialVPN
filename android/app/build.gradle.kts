@@ -32,8 +32,8 @@ android {
                 .orElse(providers.gradleProperty("materialvpnTelemetryToken"))
                 .orElse("")
                 .get()
-            .replace("\\", "\\\\")
-            .replace("\"", "\\\"")
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
         buildConfigField("String", "TELEMETRY_BEARER_TOKEN", "\"$telemetryToken\"")
     }
 

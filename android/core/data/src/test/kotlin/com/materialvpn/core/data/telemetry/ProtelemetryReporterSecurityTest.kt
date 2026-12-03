@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -45,7 +44,11 @@ class ProtelemetryReporterSecurityTest {
 
     /** Records every POST (path fragment, body, bearer token) without network. */
     private class CountingTransport : OtlpTransport {
-        data class Post(val path: String, val body: String, val bearerToken: String?)
+        data class Post(
+            val path: String,
+            val body: String,
+            val bearerToken: String?,
+        )
 
         val posts = mutableListOf<Post>()
         var fail: Boolean = false
@@ -64,7 +67,8 @@ class ProtelemetryReporterSecurityTest {
         fun metrics(): List<Post> = posts.filter { it.path == "metrics" }
     }
 
-    private val clientLine = "ERROR engine failed to start (cause: io.nekohasekai.libbox.Libbox${'$'}EngineStartException)"
+    private val clientLine =
+        "ERROR engine failed to start (cause: io.nekohasekai.libbox.Libbox${'$'}EngineStartException)"
 
     @Before
     fun setUp() {
