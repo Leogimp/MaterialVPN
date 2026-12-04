@@ -188,11 +188,25 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Compress-Archive -Path "publish\*" -DestinationPath "dist/material-vpn-$version-win-x64.zip"
 
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path "android/app/build.gradle.kts" -Pattern 'versionName\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          $verParts = $version.Split('.')
+          while ($verParts.Count -lt 4) { $verParts += '0' }
+          $versionInfo = ($verParts[0..3] -join '.')
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found at $iscc" }
+          & $iscc "/DAppVersion=$version" "/DAppVersionInfo=$versionInfo" "/DSourceDir=$PWD\publish" "/DOutputDir=$PWD\dist" "/DRepoRoot=$PWD" "windows\installer\MaterialVpn.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+
       - name: Upload prerelease windows
         uses: actions/upload-artifact@v7
         with:
           name: prerelease-windows
-          path: dist/material-vpn-*-win-x64.zip
+          path: |
+            dist/material-vpn-*-win-x64.zip
+            dist/material-vpn-setup-*-win-x64.exe
           if-no-files-found: error
 
   prerelease-publish:
@@ -231,7 +245,7 @@ jobs:
           done
           zip -r "material-vpn-${version}-checksums.zip" *.sha256
           cd ..
-          assets=(dist/material-vpn-${version}-*-release.apk dist/material-vpn-${version}-win-x64.zip dist/material-vpn-${version}-checksums.zip)
+          assets=(dist/material-vpn-${version}-*-release.apk dist/material-vpn-${version}-win-x64.zip dist/material-vpn-setup-${version}-win-x64.exe dist/material-vpn-${version}-checksums.zip)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${assets[@]}" --clobber --repo "$GITHUB_REPOSITORY"
           else
@@ -363,11 +377,25 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Compress-Archive -Path "publish\*" -DestinationPath "dist/material-vpn-$version-win-x64.zip"
 
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}" -replace '^android-v',''
+          $verParts = $version.Split('.')
+          while ($verParts.Count -lt 4) { $verParts += '0' }
+          $versionInfo = ($verParts[0..3] -join '.')
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found at $iscc" }
+          & $iscc "/DAppVersion=$version" "/DAppVersionInfo=$versionInfo" "/DSourceDir=$PWD\publish" "/DOutputDir=$PWD\dist" "/DRepoRoot=$PWD" "windows\installer\MaterialVpn.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+
       - name: Upload release windows
         uses: actions/upload-artifact@v7
         with:
           name: release-windows
-          path: dist/material-vpn-*-win-x64.zip
+          path: |
+            dist/material-vpn-*-win-x64.zip
+            dist/material-vpn-setup-*-win-x64.exe
           if-no-files-found: error
 
   release-publish:
@@ -399,7 +427,7 @@ jobs:
           done
           zip -r "material-vpn-${version}-checksums.zip" *.sha256
           cd ..
-          assets=(dist/material-vpn-${version}-*-release.apk dist/material-vpn-${version}-win-x64.zip dist/material-vpn-${version}-checksums.zip)
+          assets=(dist/material-vpn-${version}-*-release.apk dist/material-vpn-${version}-win-x64.zip dist/material-vpn-setup-${version}-win-x64.exe dist/material-vpn-${version}-checksums.zip)
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber --repo "$GITHUB_REPOSITORY"
           else
@@ -410,7 +438,7 @@ jobs:
             gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
               --verify-tag \
               --title "Material VPN $version" \
-              --notes "Android: install the signed APK matching your device (arm64-v8a, armeabi-v7a, or universal if unsure). Windows: unzip the win-x64 zip and run MaterialVpn.exe. See checksums zip for SHA-256 files." \
+              --notes "Android: install the signed APK matching your device (arm64-v8a, armeabi-v7a, or universal if unsure). Windows: run the Setup .exe installer (or unzip the win-x64 zip and run MaterialVpn.exe). See checksums zip for SHA-256 files." \
               "${prerelease_args[@]}" \
               --repo "$GITHUB_REPOSITORY"
           fi
