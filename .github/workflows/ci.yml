@@ -195,8 +195,14 @@ jobs:
           $verParts = $version.Split('.')
           while ($verParts.Count -lt 4) { $verParts += '0' }
           $versionInfo = ($verParts[0..3] -join '.')
-          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found at $iscc" }
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source) }
+          if (-not $iscc -or -not (Test-Path $iscc)) {
+            Write-Host 'ISCC not found, installing Inno Setup...'
+            choco install innosetup --no-progress -y | Out-Host
+            $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          }
+          if (-not $iscc -or -not (Test-Path $iscc)) { throw 'Inno Setup compiler not found' }
           & $iscc "/DAppVersion=$version" "/DAppVersionInfo=$versionInfo" "/DSourceDir=$PWD\publish" "/DOutputDir=$PWD\dist" "/DRepoRoot=$PWD" "windows\installer\MaterialVpn.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
@@ -384,8 +390,14 @@ jobs:
           $verParts = $version.Split('.')
           while ($verParts.Count -lt 4) { $verParts += '0' }
           $versionInfo = ($verParts[0..3] -join '.')
-          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found at $iscc" }
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source) }
+          if (-not $iscc -or -not (Test-Path $iscc)) {
+            Write-Host 'ISCC not found, installing Inno Setup...'
+            choco install innosetup --no-progress -y | Out-Host
+            $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          }
+          if (-not $iscc -or -not (Test-Path $iscc)) { throw 'Inno Setup compiler not found' }
           & $iscc "/DAppVersion=$version" "/DAppVersionInfo=$versionInfo" "/DSourceDir=$PWD\publish" "/DOutputDir=$PWD\dist" "/DRepoRoot=$PWD" "windows\installer\MaterialVpn.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
