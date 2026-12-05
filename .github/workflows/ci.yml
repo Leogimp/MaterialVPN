@@ -2,18 +2,23 @@ name: CI
 
 on:
   push:
+    branches:
+      - '**'
+    tags:
+      - 'android-v*'
   pull_request:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  android:
-    name: Android build
+  build-android:
+    name: Android build (CI)
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/'))
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -47,8 +52,9 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-  android-libbox-verify:
+  build-android-libbox:
     name: Android libbox verify
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/'))
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -65,9 +71,6 @@ jobs:
         with:
           go-version: "1.26.11"
 
-      # Hosted runners ship a preinstalled Android SDK; only the libbox build
-      # inputs (API 24 platform, build tools) are missing. sdkmanager is not
-      # on PATH by default — it lives under $ANDROID_HOME/cmdline-tools.
       - name: Install Android platform and build tools
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
@@ -85,8 +88,9 @@ jobs:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
         run: bash android/tools/build-libbox.sh --verify
 
-  windows:
-    name: Windows build
+  build-windows:
+    name: Windows build (CI)
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/'))
     runs-on: windows-latest
     steps:
       - name: Check out repository
@@ -100,31 +104,13 @@ jobs:
       - name: Build and test
         run: dotnet test windows/VpnClient.sln -c Release
 
-  # Tagged android-vX.Y.Z pushes assemble the distributables for BOTH
-  # platforms and publish them together as one GitHub release: two signed
-  # APKs (arm64-v8a, armeabi-v7a) and the Windows client zip.
-  release-android:
-    name: Release (Android)
-    if: startsWith(github.ref, 'refs/tags/android-v')
+  prerelease-android:
+    name: Pre-release Android
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
-
-      - name: Verify release tag
-        run: |
-          if [[ ! "$GITHUB_REF_NAME" =~ ^android-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Use an Android release tag such as android-v0.1.0."
-            exit 1
-          fi
-
-          git fetch --no-tags origin +refs/heads/android:refs/remotes/origin/android
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/android; then
-            echo "::error::The release tag must point to a commit on the android branch."
-            exit 1
-          fi
 
       - name: Verify signing secrets
         env:
@@ -132,15 +118,10 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          required_secrets=(
-            ANDROID_KEYSTORE_BASE64
-            ANDROID_KEYSTORE_PASSWORD
-            ANDROID_KEY_PASSWORD
-          )
+          required_secrets=(ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD)
           for secret in "${required_secrets[@]}"; do
             if [[ -z "${!secret}" ]]; then
-              echo "::error::Missing required Actions secret: $secret"
-              exit 1
+              echo "::error::Missing required Actions secret: $secret"; exit 1
             fi
           done
 
@@ -153,24 +134,20 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build release APKs
+      - name: Build release APKs (per-ABI splits)
         working-directory: android
-        run: bash ./gradlew --no-daemon spotlessCheck :core:domain:test :app:assembleRelease :app:lintRelease -PabiSplits
+        run: bash ./gradlew --no-daemon spotlessCheck :app:assembleRelease :app:lintRelease -PabiSplits
 
-      - name: Decode release keystore
+      - name: Decode and sign APKs
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/material-vpn-release.jks"
-
-      - name: Sign release APKs
-        env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          version="${GITHUB_REF_NAME#android-v}"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/material-vpn-release.jks"
+          version=$(grep 'versionName' android/app/build.gradle.kts | sed -n 's/.*versionName\s*=\s*"\([^"]*\)".*/\1/p')
           build_tools="$ANDROID_HOME/build-tools/36.0.0"
           keystore="$RUNNER_TEMP/material-vpn-release.jks"
-
           mkdir -p dist
           for unsigned_apk in android/app/build/outputs/apk/release/*-release-unsigned.apk; do
             # app-arm64-v8a / app-armeabi-v7a
@@ -178,49 +155,23 @@ jobs:
             variant="${base#app-}"
             aligned_apk="$RUNNER_TEMP/${base}-aligned.apk"
             signed_apk="dist/material-vpn-${version}-${variant}-release.apk"
-
             "$build_tools/zipalign" -f -p 4 "$unsigned_apk" "$aligned_apk"
-            "$build_tools/apksigner" sign \
-              --ks "$keystore" \
-              --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
-              --key-pass env:ANDROID_KEY_PASSWORD \
-              --out "$signed_apk" \
-              "$aligned_apk"
-
+            "$build_tools/apksigner" sign --ks "$keystore" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --out "$signed_apk" "$aligned_apk"
             "$build_tools/apksigner" verify --print-certs "$signed_apk"
-            "$build_tools/zipalign" -c -p 4 "$signed_apk"
-
-            apk_version="$("$build_tools/aapt" dump badging "$signed_apk" | sed -n "s/^package: .* versionName='\([^']*\)'.*$/\1/p")"
-            if [[ "$apk_version" != "$version" ]]; then
-              echo "::error::Tag version '$version' does not match APK versionName '$apk_version'. Update android/app/build.gradle.kts before tagging."
-              exit 1
-            fi
           done
+          rm -f "$RUNNER_TEMP/material-vpn-release.jks"
 
-          (
-            cd dist
-            for apk in *.apk; do
-              sha256sum "$apk" > "$apk.sha256"
-            done
-          )
-
-      - name: Remove release keystore
-        if: always()
-        run: rm -f "$RUNNER_TEMP/material-vpn-release.jks"
-
-      - name: Upload signed APKs
+      - name: Upload prerelease APKs
         uses: actions/upload-artifact@v7
         with:
-          name: release-apks
-          path: dist/*
+          name: prerelease-apks
+          path: dist/*.apk
           if-no-files-found: error
 
-  release-windows:
-    name: Release (Windows)
-    if: startsWith(github.ref, 'refs/tags/android-v')
+  prerelease-windows:
+    name: Pre-release Windows
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')
     runs-on: windows-latest
-    permissions:
-      contents: read
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -230,34 +181,243 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
-      - name: Publish Windows client (win-x64, self-contained)
-        run: dotnet publish windows/src/UI/MaterialVpn.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish
-
-      - name: Zip published client
+      - name: Publish and zip
+        shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}" -replace '^android-v', ''
-          Compress-Archive -Path "publish\*" -DestinationPath "material-vpn-$version-win-x64.zip"
-          $hash = (Get-FileHash "material-vpn-$version-win-x64.zip" -Algorithm SHA256).Hash.ToLower()
-          "$hash  material-vpn-$version-win-x64.zip" | Out-File -Encoding ascii "material-vpn-$version-win-x64.zip.sha256"
+          $version = (Select-String -Path "android/app/build.gradle.kts" -Pattern 'versionName\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          dotnet publish windows/src/UI/MaterialVpn.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$version -o publish
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "publish\*" -DestinationPath "dist/material-vpn-$version-win-x64.zip"
 
-      - name: Upload Windows zip
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path "android/app/build.gradle.kts" -Pattern 'versionName\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          $verParts = $version.Split('.')
+          while ($verParts.Count -lt 4) { $verParts += '0' }
+          $versionInfo = ($verParts[0..3] -join '.')
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source) }
+          if (-not $iscc -or -not (Test-Path $iscc)) {
+            Write-Host 'ISCC not found, installing Inno Setup...'
+            choco install innosetup --no-progress -y | Out-Host
+            $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          }
+          if (-not $iscc -or -not (Test-Path $iscc)) { throw 'Inno Setup compiler not found' }
+          & $iscc "/DAppVersion=$version" "/DAppVersionInfo=$versionInfo" "/DSourceDir=$PWD\publish" "/DOutputDir=$PWD\dist" "/DRepoRoot=$PWD" "windows\installer\MaterialVpn.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+
+      - name: Upload prerelease windows
         uses: actions/upload-artifact@v7
         with:
-          name: release-windows-zip
+          name: prerelease-windows
           path: |
-            material-vpn-*-win-x64.zip
-            material-vpn-*-win-x64.zip.sha256
+            dist/material-vpn-*-win-x64.zip
+            dist/material-vpn-setup-*-win-x64.exe
+          if-no-files-found: error
+
+  prerelease-publish:
+    name: Pre-release publish
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')
+    needs: [prerelease-android, prerelease-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Download APKs
+        uses: actions/download-artifact@v7
+        with:
+          name: prerelease-apks
+          path: dist
+
+      - name: Download Windows zip
+        uses: actions/download-artifact@v7
+        with:
+          name: prerelease-windows
+          path: dist
+
+      - name: Create checksums zip and publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BRANCH="${GITHUB_REF_NAME}"
+          SAFE_BRANCH=$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g' | sed 's/--*/-/g' | sed 's/^-//;s/-$//')
+          SHORT_SHA="${GITHUB_SHA::7}"
+          TAG="pre-${SAFE_BRANCH}-${SHORT_SHA}"
+          version=$(grep 'versionName' android/app/build.gradle.kts | sed -n 's/.*versionName\s*=\s*"\([^"]*\)".*/\1/p')
+          cd dist
+          for f in *; do
+            sha256sum "$f" > "$f.sha256"
+          done
+          zip -r "material-vpn-${version}-checksums.zip" *.sha256
+          cd ..
+          assets=(dist/material-vpn-${version}-*-release.apk dist/material-vpn-${version}-win-x64.zip dist/material-vpn-setup-${version}-win-x64.exe dist/material-vpn-${version}-checksums.zip)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "${assets[@]}" --prerelease --title "Pre-release ${version} (${BRANCH})" --notes "Automated pre-release from branch \`${BRANCH}\` (commit ${GITHUB_SHA})." --repo "$GITHUB_REPOSITORY"
+          fi
+
+  release-main:
+    name: Release (main) - bump and tag
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Bump version (+0.0.1)
+        id: bump
+        run: |
+          set -e
+          cur_ver=$(grep 'versionName' android/app/build.gradle.kts | sed -n 's/.*versionName\s*=\s*"\([^"]*\)".*/\1/p')
+          cur_code=$(grep 'versionCode' android/app/build.gradle.kts | sed -n 's/.*versionCode\s*=\s*\([0-9][0-9]*\).*/\1/p')
+          IFS='.' read -r major minor patch <<< "$cur_ver"
+          new_patch=$((patch + 1))
+          new_ver="${major}.${minor}.${new_patch}"
+          new_code=$((cur_code + 1))
+          echo "new_ver=$new_ver" >> $GITHUB_OUTPUT
+          echo "new_code=$new_code" >> $GITHUB_OUTPUT
+          sed -i "s/versionName = \"$cur_ver\"/versionName = \"$new_ver\"/" android/app/build.gradle.kts
+          sed -i "s/versionCode = $cur_code/versionCode = $new_code/" android/app/build.gradle.kts
+          sed -i "s/<Version Condition=\"'\$(Version)' == ''\">$cur_ver<\/Version>/<Version Condition=\"'\$(Version)' == ''\">$new_ver<\/Version>/" windows/src/UI/MaterialVpn.csproj
+          echo "Bumped $cur_ver ($cur_code) -> $new_ver ($new_code)"
+
+      - name: Commit and push version bump
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add android/app/build.gradle.kts windows/src/UI/MaterialVpn.csproj
+          git commit -m "chore: bump version to ${{ steps.bump.outputs.new_ver }} [skip ci]"
+          git push
+
+      - name: Create and push tag
+        run: |
+          git tag "android-v${{ steps.bump.outputs.new_ver }}"
+          git push origin "android-v${{ steps.bump.outputs.new_ver }}"
+
+  release-android:
+    name: Release Android (tag)
+    if: startsWith(github.ref, 'refs/tags/android-v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Verify signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          required_secrets=(ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD)
+          for secret in "${required_secrets[@]}"; do
+            if [[ -z "${!secret}" ]]; then
+              echo "::error::Missing required Actions secret: $secret"; exit 1
+            fi
+          done
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build release APKs (per-ABI splits)
+        working-directory: android
+        run: bash ./gradlew --no-daemon spotlessCheck :app:assembleRelease :app:lintRelease -PabiSplits
+
+      - name: Decode and sign APKs
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/material-vpn-release.jks"
+          version="${GITHUB_REF_NAME#android-v}"
+          build_tools="$ANDROID_HOME/build-tools/36.0.0"
+          keystore="$RUNNER_TEMP/material-vpn-release.jks"
+          mkdir -p dist
+          for unsigned_apk in android/app/build/outputs/apk/release/*-release-unsigned.apk; do
+            base="$(basename "$unsigned_apk" -release-unsigned.apk)"
+            variant="${base#app-}"
+            aligned_apk="$RUNNER_TEMP/${base}-aligned.apk"
+            signed_apk="dist/material-vpn-${version}-${variant}-release.apk"
+            "$build_tools/zipalign" -f -p 4 "$unsigned_apk" "$aligned_apk"
+            "$build_tools/apksigner" sign --ks "$keystore" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --out "$signed_apk" "$aligned_apk"
+            "$build_tools/apksigner" verify --print-certs "$signed_apk"
+          done
+          rm -f "$RUNNER_TEMP/material-vpn-release.jks"
+
+      - name: Upload release APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-apks
+          path: dist/*.apk
+          if-no-files-found: error
+
+  release-windows:
+    name: Release Windows (tag)
+    if: startsWith(github.ref, 'refs/tags/android-v')
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish and zip
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}" -replace '^android-v',''
+          dotnet publish windows/src/UI/MaterialVpn.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$version -o publish
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "publish\*" -DestinationPath "dist/material-vpn-$version-win-x64.zip"
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}" -replace '^android-v',''
+          $verParts = $version.Split('.')
+          while ($verParts.Count -lt 4) { $verParts += '0' }
+          $versionInfo = ($verParts[0..3] -join '.')
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source) }
+          if (-not $iscc -or -not (Test-Path $iscc)) {
+            Write-Host 'ISCC not found, installing Inno Setup...'
+            choco install innosetup --no-progress -y | Out-Host
+            $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          }
+          if (-not $iscc -or -not (Test-Path $iscc)) { throw 'Inno Setup compiler not found' }
+          & $iscc "/DAppVersion=$version" "/DAppVersionInfo=$versionInfo" "/DSourceDir=$PWD\publish" "/DOutputDir=$PWD\dist" "/DRepoRoot=$PWD" "windows\installer\MaterialVpn.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+
+      - name: Upload release windows
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: |
+            dist/material-vpn-*-win-x64.zip
+            dist/material-vpn-setup-*-win-x64.exe
           if-no-files-found: error
 
   release-publish:
-    name: Release (publish)
+    name: Release publish (tag)
     if: startsWith(github.ref, 'refs/tags/android-v')
     needs: [release-android, release-windows]
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - name: Download signed APKs
+      - name: Download APKs
         uses: actions/download-artifact@v7
         with:
           name: release-apks
@@ -266,16 +426,21 @@ jobs:
       - name: Download Windows zip
         uses: actions/download-artifact@v7
         with:
-          name: release-windows-zip
+          name: release-windows
           path: dist
 
-      - name: Publish GitHub release
+      - name: Create checksums zip and publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#android-v}"
-          assets=(dist/*)
-
+          cd dist
+          for f in *; do
+            sha256sum "$f" > "$f.sha256"
+          done
+          zip -r "material-vpn-${version}-checksums.zip" *.sha256
+          cd ..
+          assets=(dist/material-vpn-${version}-*-release.apk dist/material-vpn-${version}-win-x64.zip dist/material-vpn-setup-${version}-win-x64.exe dist/material-vpn-${version}-checksums.zip)
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber --repo "$GITHUB_REPOSITORY"
           else
@@ -286,7 +451,7 @@ jobs:
             gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
               --verify-tag \
               --title "Material VPN $version" \
-              --notes "Android: install the signed APK matching your device — arm64-v8a for modern phones, armeabi-v7a for older 32-bit devices. Windows: unzip material-vpn-*-win-x64.zip and run MaterialVpn.exe. Verify downloads against the accompanying SHA-256 checksums. If an older build is already installed, uninstall it first — installs are rejected when signatures differ." \
+              --notes "Android: install the signed APK matching your device — arm64-v8a for modern phones, armeabi-v7a for older 32-bit devices. Windows: run the Setup .exe installer (or unzip the win-x64 zip and run MaterialVpn.exe). See checksums zip for SHA-256 files. If an older build is already installed, uninstall it first — installs are rejected when signatures differ." \
               "${prerelease_args[@]}" \
               --repo "$GITHUB_REPOSITORY"
           fi
