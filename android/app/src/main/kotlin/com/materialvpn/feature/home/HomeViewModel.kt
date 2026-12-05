@@ -12,8 +12,10 @@ import com.materialvpn.core.domain.tunnel.TunnelController
 import com.materialvpn.core.domain.tunnel.TunnelSession
 import com.materialvpn.core.domain.tunnel.TunnelStartResult
 import com.materialvpn.core.domain.tunnel.TunnelState
+import com.materialvpn.core.domain.tunnel.TunnelStatsSnapshot
 import com.materialvpn.core.domain.tunnel.TunnelStatsSource
 import com.materialvpn.core.domain.tunnel.TunnelStatsStatus
+import com.materialvpn.core.domain.util.StatsCalculator
 import com.materialvpn.core.domain.util.selectedProfile
 import com.materialvpn.platform.VpnConsentResult
 import kotlinx.coroutines.Job
@@ -44,7 +46,7 @@ class HomeViewModel(
     val events: SharedFlow<HomeEvent> = _events.asSharedFlow()
 
     private var statsJob: Job? = null
-    private var currentSession: TunnelSession? = null
+    private var previousSnapshot: TunnelStatsSnapshot? = null
     private val statsWindowActive = MutableStateFlow(false)
 
     init {
@@ -83,7 +85,7 @@ class HomeViewModel(
 
     private fun observeStats(session: TunnelSession?) {
         statsJob?.cancel()
-        currentSession = session
+        previousSnapshot = null
         if (session == null) {
             _state.value =
                 _state.value.copy(
@@ -97,6 +99,7 @@ class HomeViewModel(
             viewModelScope.launch {
                 statsWindowActive.collectLatest { active ->
                     if (active) {
+                        previousSnapshot = null
                         tunnelStatsSource.observe(tunnelController.session).collectLatest { snapshot ->
                             if (snapshot.sessionId != session.sessionId &&
                                 snapshot.sessionId != null
@@ -104,10 +107,17 @@ class HomeViewModel(
                                 return@collectLatest
                             }
                             val available = snapshot.status == TunnelStatsStatus.AVAILABLE
+                            val rates =
+                                if (available) {
+                                    StatsCalculator.speeds(previousSnapshot, snapshot)
+                                } else {
+                                    null
+                                }
+                            previousSnapshot = if (available) snapshot else null
                             _state.value =
                                 _state.value.copy(
-                                    downloadMbps = if (available) _state.value.downloadMbps else 0.0,
-                                    uploadMbps = if (available) _state.value.uploadMbps else 0.0,
+                                    downloadMbps = rates?.downloadMbps ?: 0.0,
+                                    uploadMbps = rates?.uploadMbps ?: 0.0,
                                     statsAvailable = available,
                                 )
                         }

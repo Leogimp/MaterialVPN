@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -782,49 +783,55 @@ fun EdgeCurls(
             modifier
                 .fillMaxSize()
                 // decorative only: hidden from accessibility entirely
-                .clearAndSetSemantics {},
-    ) {
-        if (progress.value <= 0f) return@Canvas
-        val stroke = CurlStrokeWidth.toPx()
-        val minBendDepth = CurlMinBendDepth.toPx()
-        // no hard clip: the zone band is inset by half the stroke so the round
-        // caps stay inside, every generated point is clamped to it, the arc
-        // lift is capped by it, and the spline control points are pulled in by
-        // scaling whole tangents — the curve cannot overshoot the zone, so
-        // nothing is ever cut off mid-stroke
-        val yRange = curlZoneRange(size.height, insetPx = stroke / 2f)
-        val minArcLength = CurlMinArcLength.toPx()
-        drawCurl(
-            points =
-                specs[0].points(
-                    size.width,
-                    size.height,
-                    fromLeft = true,
-                    minBendDepth,
-                    yRange,
-                    minArcLength,
-                ),
-            color = color,
-            strokePx = stroke,
-            progress = progress.value,
-            yBand = yRange,
-        )
-        drawCurl(
-            points =
-                specs[1].points(
-                    size.width,
-                    size.height,
-                    fromLeft = false,
-                    minBendDepth,
-                    yRange,
-                    minArcLength,
-                ),
-            color = color,
-            strokePx = stroke,
-            progress = progress.value,
-            yBand = yRange,
-        )
-    }
+                .clearAndSetSemantics {}
+                .drawWithCache {
+                    val stroke = CurlStrokeWidth.toPx()
+                    val minBendDepth = CurlMinBendDepth.toPx()
+                    // no hard clip: the zone band is inset by half the stroke so the round
+                    // caps stay inside, every generated point is clamped to it, the arc
+                    // lift is capped by it, and the spline control points are pulled in by
+                    // scaling whole tangents — the curve cannot overshoot the zone, so
+                    // nothing is ever cut off mid-stroke
+                    val yRange = curlZoneRange(size.height, insetPx = stroke / 2f)
+                    val minArcLength = CurlMinArcLength.toPx()
+                    // Geometry and paths depend only on the canvas size and the
+                    // generation specs, so build them once here; the draw block
+                    // below only trims each path to the current progress.
+                    val leftPath =
+                        curlPath(
+                            specs[0].points(
+                                size.width,
+                                size.height,
+                                fromLeft = true,
+                                minBendDepth,
+                                yRange,
+                                minArcLength,
+                            ),
+                            yRange,
+                        )
+                    val rightPath =
+                        curlPath(
+                            specs[1].points(
+                                size.width,
+                                size.height,
+                                fromLeft = false,
+                                minBendDepth,
+                                yRange,
+                                minArcLength,
+                            ),
+                            yRange,
+                        )
+                    val leftMeasure = PathMeasure().apply { setPath(leftPath, false) }
+                    val rightMeasure = PathMeasure().apply { setPath(rightPath, false) }
+                    val drawn = Path()
+                    onDrawBehind {
+                        val p = progress.value
+                        if (p <= 0f) return@onDrawBehind
+                        drawCurlSegment(leftMeasure, color, stroke, p, drawn)
+                        drawCurlSegment(rightMeasure, color, stroke, p, drawn)
+                    }
+                },
+    ) { }
 }
 
 /**
@@ -833,19 +840,16 @@ fun EdgeCurls(
  * it. Round caps keep the ends smooth while the segment grows, and round joins
  * keep any stroke overlap smooth.
  */
-private fun DrawScope.drawCurl(
-    points: List<Offset>,
+private fun DrawScope.drawCurlSegment(
+    measure: PathMeasure,
     color: Color,
     strokePx: Float,
     progress: Float,
-    yBand: ClosedFloatingPointRange<Float>,
+    drawn: Path,
 ) {
-    val path = curlPath(points, yBand)
-    val measure = PathMeasure()
-    measure.setPath(path, false)
     val length = measure.length
     if (length <= 0f) return
-    val drawn = Path()
+    drawn.reset()
     if (!measure.getSegment(0f, length * progress.coerceIn(0f, 1f), drawn)) return
     drawPath(
         path = drawn,

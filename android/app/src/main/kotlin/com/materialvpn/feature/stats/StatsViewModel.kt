@@ -151,9 +151,13 @@ class StatsViewModel(
 
         tickerJob =
             viewModelScope.launch {
-                while (isActive) {
-                    updateDuration()
-                    delay(1000)
+                statsWindowActive.collectLatest { active ->
+                    if (active) {
+                        while (isActive) {
+                            updateDuration()
+                            delay(1000)
+                        }
+                    }
                 }
             }
     }

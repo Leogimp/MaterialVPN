@@ -11,8 +11,8 @@ android {
         applicationId = "com.materialvpn"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.2.8-1"
+        versionCode = 13
+        versionName = "0.2.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Telemetry collector bearer token: injected from the environment or
@@ -43,6 +43,7 @@ android {
         }
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -55,15 +56,25 @@ android {
         buildConfig = true
     }
 
-    // Release distribution builds per-ABI APKs (arm64-v8a, armeabi-v7a) plus a
-    // universal one via `-PabiSplits`; day-to-day CI builds stay unsplit so
-    // the debug artifact name remains stable.
+    // Native libraries compress extremely well (libbox.so is ~58 MB stored but
+    // ~18 MB deflated), so compress them in the APK instead of storing them
+    // raw. Android extracts them at install time; this trades a larger
+    // installed footprint for a much smaller download.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+    // Release distribution builds per-ABI APKs (arm64-v8a, armeabi-v7a) via
+    // `-PabiSplits` with no universal APK; day-to-day CI builds stay unsplit
+    // so the debug artifact name remains stable.
     splits {
         abi {
             isEnable = providers.gradleProperty("abiSplits").isPresent
             reset()
             include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = true
+            isUniversalApk = false
         }
     }
 
