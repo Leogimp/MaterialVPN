@@ -24,6 +24,12 @@ android {
         abortOnError = true
         checkReleaseBuilds = true
     }
+
+    // Unit tests exercise transport paths that log via android.util.Log on
+    // devices; stubbed android.jar calls return defaults instead of throwing.
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 kotlin {

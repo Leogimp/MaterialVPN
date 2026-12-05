@@ -101,8 +101,8 @@ jobs:
         run: dotnet test windows/VpnClient.sln -c Release
 
   # Tagged android-vX.Y.Z pushes assemble the distributables for BOTH
-  # platforms and publish them together as one GitHub release: three signed
-  # APKs and the Windows client zip.
+  # platforms and publish them together as one GitHub release: two signed
+  # APKs (arm64-v8a, armeabi-v7a) and the Windows client zip.
   release-android:
     name: Release (Android)
     if: startsWith(github.ref, 'refs/tags/android-v')
@@ -173,7 +173,7 @@ jobs:
 
           mkdir -p dist
           for unsigned_apk in android/app/build/outputs/apk/release/*-release-unsigned.apk; do
-            # app-universal / app-arm64-v8a / app-armeabi-v7a
+            # app-arm64-v8a / app-armeabi-v7a
             base="$(basename "$unsigned_apk" -release-unsigned.apk)"
             variant="${base#app-}"
             aligned_apk="$RUNNER_TEMP/${base}-aligned.apk"
@@ -286,7 +286,7 @@ jobs:
             gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
               --verify-tag \
               --title "Material VPN $version" \
-              --notes "Android: install the signed APK matching your device — arm64-v8a for modern phones, armeabi-v7a for older 32-bit devices, universal if unsure. Windows: unzip material-vpn-*-win-x64.zip and run MaterialVpn.exe. Verify downloads against the accompanying SHA-256 checksums. If an older build is already installed, uninstall it first — installs are rejected when signatures differ." \
+              --notes "Android: install the signed APK matching your device — arm64-v8a for modern phones, armeabi-v7a for older 32-bit devices. Windows: unzip material-vpn-*-win-x64.zip and run MaterialVpn.exe. Verify downloads against the accompanying SHA-256 checksums. If an older build is already installed, uninstall it first — installs are rejected when signatures differ." \
               "${prerelease_args[@]}" \
               --repo "$GITHUB_REPOSITORY"
           fi

@@ -16,9 +16,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -27,6 +29,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import com.materialvpn.R
 import com.materialvpn.core.domain.model.TunStack
 import com.materialvpn.ui.components.VpnCard
@@ -77,6 +80,7 @@ fun SettingsScreen(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
+            ProtelemetryCard(state = state, onEvent = onEvent)
             AboutCard(state = state)
             EngineCard(state = state)
         }
@@ -146,6 +150,52 @@ private fun SaveButton(
                     stringResource(R.string.settings_save)
                 },
         )
+    }
+}
+
+/**
+ * Opt-in beta feedback card mirroring the Windows "Protelemetry" card: the
+ * commitment text, what is (and is not) shared, and an immediate-save switch.
+ * The collector endpoint is not user-editable; the built-in self-hosted
+ * default applies.
+ */
+@Composable
+private fun ProtelemetryCard(
+    state: SettingsUiState,
+    onEvent: (SettingsEvent) -> Unit,
+) {
+    VpnCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.settings_protelemetry_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.settings_protelemetry_heading),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(top = Dimens.CardContentGap),
+        )
+        Text(
+            text = stringResource(R.string.settings_protelemetry_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = Dimens.CardContentGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.settings_protelemetry_toggle),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = state.telemetryEnabled,
+                onCheckedChange = { enabled -> onEvent(SettingsEvent.TelemetryToggled(enabled)) },
+            )
+        }
     }
 }
 
@@ -226,4 +276,6 @@ private fun messageText(message: ScreenMessage): String =
         ScreenMessageKey.SAVED -> stringResource(R.string.settings_saved)
         ScreenMessageKey.SAVE_FAILED -> stringResource(R.string.settings_save_failed)
         ScreenMessageKey.LOAD_FAILED -> stringResource(R.string.settings_load_failed)
+        ScreenMessageKey.FEEDBACK_ENABLED -> stringResource(R.string.settings_feedback_enabled)
+        ScreenMessageKey.FEEDBACK_DISABLED -> stringResource(R.string.settings_feedback_disabled)
     }

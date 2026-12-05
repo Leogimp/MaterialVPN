@@ -73,6 +73,14 @@ data class SnapshotGroup(
 data class SnapshotSettings(
     val mtu: Int = 1400,
     val tunStack: String = TunStack.SYSTEM.name,
+    /** Opt-in beta feedback ("Protelemetry"); off by default. */
+    val telemetryEnabled: Boolean = false,
+    /** Self-hosted OpenTelemetry collector (OTLP/HTTP) base URL. */
+    val telemetryEndpoint: String = "https://telem.localcon.space",
+    /** Bearer token for the collector; injected at build time, not in source. */
+    val telemetryToken: String = "",
+    /** Anonymous install fingerprint, generated once on first load. */
+    val telemetryFingerprint: String = "",
 )
 
 /**

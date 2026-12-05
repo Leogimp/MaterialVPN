@@ -215,6 +215,45 @@
         <Setter Property="CornerRadius" Value="20"/>
     </Style>
 
+    <!--  M3 switch (used for the opt-in Protelemetry toggle)  -->
+    <Style x:Key="SwitchStyle" TargetType="CheckBox">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PrimaryFocusVisualStyle}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <!--  96×48px hit area around the 52×32 track  -->
+                    <Grid Width="96" Height="48" Background="Transparent">
+                        <Border x:Name="Track" Width="52" Height="32" CornerRadius="16"
+                                Background="{StaticResource BrushSurfaceContainerHighest}"
+                                BorderThickness="2" BorderBrush="#FF49454F"/>
+                        <Ellipse x:Name="Thumb" Width="16" Height="16"
+                                 Fill="{StaticResource BrushOutline}"
+                                 HorizontalAlignment="Left" VerticalAlignment="Center"
+                                 Margin="8,0,0,0"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="{StaticResource BrushPrimary}"/>
+                            <Setter TargetName="Track" Property="BorderThickness" Value="0"/>
+                            <Setter TargetName="Thumb" Property="Width" Value="24"/>
+                            <Setter TargetName="Thumb" Property="Height" Value="24"/>
+                            <Setter TargetName="Thumb" Property="Fill" Value="{StaticResource BrushOnPrimary}"/>
+                            <Setter TargetName="Thumb" Property="Margin" Value="24,0,0,0"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Thumb" Property="Opacity" Value="0.85"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Track" Property="Opacity" Value="0.4"/>
+                            <Setter TargetName="Thumb" Property="Opacity" Value="0.4"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!--  Icon glyph  -->
     <Style x:Key="GlyphStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource FontFamilyIcons}"/>

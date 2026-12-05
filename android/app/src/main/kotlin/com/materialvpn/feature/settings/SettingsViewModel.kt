@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.materialvpn.core.domain.model.AppSettings
 import com.materialvpn.core.domain.model.SettingsValidator
+import com.materialvpn.core.domain.repository.DataFailure
 import com.materialvpn.core.domain.repository.SettingsDataState
 import com.materialvpn.core.domain.repository.SettingsRepository
 import com.materialvpn.core.domain.repository.SettingsSaveResult
@@ -34,6 +35,7 @@ class SettingsViewModel(
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
     private var saveJob: Job? = null
+    private var toggleJob: Job? = null
     private var hasLoaded = false
 
     init {
@@ -49,6 +51,7 @@ class SettingsViewModel(
                             current.copy(
                                 mtuText = if (hasLoaded) current.mtuText else settings.mtu.toString(),
                                 selectedStack = settings.tunStack,
+                                telemetryEnabled = settings.telemetryEnabled,
                             )
                         }
                         hasLoaded = true
@@ -66,6 +69,7 @@ class SettingsViewModel(
         when (event) {
             is SettingsEvent.MtuChanged -> onMtuChanged(event.value)
             is SettingsEvent.StackChanged -> _state.update { it.copy(selectedStack = event.stack) }
+            is SettingsEvent.TelemetryToggled -> onTelemetryToggled(event.enabled)
             SettingsEvent.Save -> save()
             SettingsEvent.DismissMessage -> _state.update { it.copy(message = null) }
         }
@@ -77,6 +81,50 @@ class SettingsViewModel(
         _state.update { current ->
             current.copy(mtuText = text, mtuError = !isValidMtu(text))
         }
+    }
+
+    /**
+     * Opt-in beta feedback ("Protelemetry"): saves immediately. The repository's
+     * current settings are persisted with only the toggle flipped, so an unsaved
+     * MTU edit in progress is never clobbered — matching the Windows client,
+     * which also persists the toggle outside the Save button.
+     */
+    private fun onTelemetryToggled(enabled: Boolean) {
+        if (_state.value.telemetryEnabled == enabled) return
+        _state.update { it.copy(telemetryEnabled = enabled) }
+        toggleJob?.cancel()
+        toggleJob =
+            viewModelScope.launch {
+                val current = settingsRepository.state.value
+                val result =
+                    if (current is SettingsDataState.Ready) {
+                        settingsRepository.save(current.settings.copy(telemetryEnabled = enabled))
+                    } else {
+                        SettingsSaveResult.Failure(DataFailure.IO_ERROR)
+                    }
+                _state.update { state ->
+                    state.copy(
+                        message =
+                            when (result) {
+                                SettingsSaveResult.Saved ->
+                                    ScreenMessage(
+                                        key =
+                                            if (enabled) {
+                                                ScreenMessageKey.FEEDBACK_ENABLED
+                                            } else {
+                                                ScreenMessageKey.FEEDBACK_DISABLED
+                                            },
+                                        tone = ScreenMessageTone.INFO,
+                                    )
+                                is SettingsSaveResult.Failure ->
+                                    ScreenMessage(ScreenMessageKey.SAVE_FAILED, ScreenMessageTone.ERROR)
+                            },
+                        // Revert the optimistic toggle when the save failed.
+                        telemetryEnabled =
+                            if (result is SettingsSaveResult.Failure) !enabled else state.telemetryEnabled,
+                    )
+                }
+            }
     }
 
     private fun save() {
@@ -100,7 +148,21 @@ class SettingsViewModel(
                         mtuError = false,
                     )
                 }
-                val result = settingsRepository.save(AppSettings(mtu = mtu, tunStack = _state.value.selectedStack))
+                // Persist on top of the repository's CURRENT settings: a
+                // fresh AppSettings here would silently wipe the telemetry
+                // configuration (endpoint, token, consent toggle) and rotate
+                // the attribution fingerprint while the UI still displays
+                // the user's values.
+                val repositoryState = settingsRepository.state.value
+                val result =
+                    if (repositoryState is SettingsDataState.Ready) {
+                        settingsRepository.save(
+                            repositoryState.settings.copy(mtu = mtu, tunStack = _state.value.selectedStack),
+                        )
+                    } else {
+                        // Nothing loaded yet: first ever save, defaults are safe.
+                        settingsRepository.save(AppSettings(mtu = mtu, tunStack = _state.value.selectedStack))
+                    }
                 _state.update { saved ->
                     saved.copy(
                         isSaving = false,
@@ -119,6 +181,7 @@ class SettingsViewModel(
     override fun onCleared() {
         super.onCleared()
         saveJob?.cancel()
+        toggleJob?.cancel()
     }
 }
 

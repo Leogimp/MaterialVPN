@@ -66,6 +66,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly SubscriptionService _subs = new();
     private readonly CoreController _core = new();
     private readonly AppSettings _settings = AppSettings.Load();
+    private readonly TelemetryService _telemetry;
     private readonly DispatcherTimer _durationTimer;
 
     private CancellationTokenSource? _trafficCts;
@@ -114,6 +115,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         _mtuText = _settings.Mtu.ToString();
         _selectedStack = string.IsNullOrEmpty(_settings.Stack) ? "system" : _settings.Stack;
+        _telemetry = new TelemetryService(_settings, _core);
 
         _core.StateChanged += (_, s) => Application.Current?.Dispatcher?.Invoke(() => OnCoreState(s));
         _durationTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -289,6 +291,22 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         get => _selectedStack;
         set { _selectedStack = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedStack))); }
+    }
+
+    /// <summary>Opt-in beta feedback toggle (Protelemetry). Saves immediately
+    /// and starts/stops all telemetry collection; off by default.</summary>
+    public bool TelemetryEnabled
+    {
+        get => _settings.TelemetryEnabled;
+        set
+        {
+            if (_settings.TelemetryEnabled == value) return;
+            _settings.TelemetryEnabled = value;
+            _settings.Save();
+            _telemetry.SetEnabled(value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TelemetryEnabled)));
+            Status = value ? "Beta feedback enabled" : "Beta feedback disabled";
+        }
     }
 
     // ----- add config panel -----
@@ -542,6 +560,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             StopMonitors();
             _subs.Dispose();
+            try { _telemetry.Dispose(); } catch { }
             try { _core.Dispose(); } catch { }
         }
         catch

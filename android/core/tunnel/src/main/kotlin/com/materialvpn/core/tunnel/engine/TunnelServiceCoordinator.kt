@@ -30,9 +30,14 @@ object TunnelServiceCoordinator {
 
         data object Revoked : ServiceEvent
 
-        /** [detail] is a sanitized, non-secret failure description for the UI. */
+        /**
+         * [detail] is a sanitized, non-secret failure description for the UI.
+         * [cause] optionally carries the exception class name (never a secret)
+         * so opt-in telemetry can attribute the failure to the client.
+         */
         data class Failed(
             val detail: String,
+            val cause: String? = null,
         ) : ServiceEvent
     }
 

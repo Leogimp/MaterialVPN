@@ -28,6 +28,10 @@ fun AppDataSnapshot.toSettings(): AppSettings =
     AppSettings(
         mtu = settings.mtu,
         tunStack = settings.tunStack.toSnapshotTunStack(),
+        telemetryEnabled = settings.telemetryEnabled,
+        telemetryEndpoint = settings.telemetryEndpoint,
+        telemetryToken = settings.telemetryToken,
+        telemetryFingerprint = settings.telemetryFingerprint,
     )
 
 fun buildSnapshot(
@@ -44,6 +48,10 @@ fun buildSnapshot(
             SnapshotSettings(
                 mtu = settings.mtu,
                 tunStack = settings.tunStack.name,
+                telemetryEnabled = settings.telemetryEnabled,
+                telemetryEndpoint = settings.telemetryEndpoint,
+                telemetryToken = settings.telemetryToken,
+                telemetryFingerprint = settings.telemetryFingerprint,
             ),
     )
 

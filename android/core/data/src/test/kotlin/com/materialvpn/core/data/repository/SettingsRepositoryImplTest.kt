@@ -58,8 +58,11 @@ class SettingsRepositoryImplTest {
     @Test
     fun emptyStorePublishesDefaultSettings() =
         runWithHarness { _ ->
-            val state = settingsRepository.state.first { it is SettingsDataState.Ready }
-            assertEquals(SettingsDataState.Ready(AppSettings()), state)
+            val state = settingsRepository.state.first { it is SettingsDataState.Ready } as SettingsDataState.Ready
+            assertEquals(
+                SettingsDataState.Ready(AppSettings().copy(telemetryFingerprint = state.settings.telemetryFingerprint)),
+                state,
+            )
         }
 
     @Test
@@ -69,15 +72,23 @@ class SettingsRepositoryImplTest {
                 SettingsSaveResult.Saved,
                 settingsRepository.save(AppSettings(mtu = 1420, tunStack = TunStack.MIXED)),
             )
+            val savedState = settingsRepository.state.first() as SettingsDataState.Ready
             assertEquals(
-                SettingsDataState.Ready(AppSettings(mtu = 1420, tunStack = TunStack.MIXED)),
-                settingsRepository.state.first(),
+                SettingsDataState.Ready(
+                    AppSettings(mtu = 1420, tunStack = TunStack.MIXED)
+                        .copy(telemetryFingerprint = savedState.settings.telemetryFingerprint),
+                ),
+                savedState,
             )
 
             val reloaded = SettingsRepositoryImpl(store, scope)
             scope.advanceUntilIdle()
+            val reloadedState = settingsRepository.state.first() as SettingsDataState.Ready
             assertEquals(
-                SettingsDataState.Ready(AppSettings(mtu = 1420, tunStack = TunStack.MIXED)),
+                SettingsDataState.Ready(
+                    AppSettings(mtu = 1420, tunStack = TunStack.MIXED)
+                        .copy(telemetryFingerprint = reloadedState.settings.telemetryFingerprint),
+                ),
                 reloaded.state.first { it !is SettingsDataState.Loading },
             )
         }
@@ -105,9 +116,13 @@ class SettingsRepositoryImplTest {
 
             val libraryAfter = configState()
             assertEquals(libraryBefore, libraryAfter)
+            val saved = settingsRepository.state.first() as SettingsDataState.Ready
             assertEquals(
-                SettingsDataState.Ready(AppSettings(mtu = 1500, tunStack = TunStack.GVISOR)),
-                settingsRepository.state.first(),
+                SettingsDataState.Ready(
+                    AppSettings(mtu = 1500, tunStack = TunStack.GVISOR)
+                        .copy(telemetryFingerprint = saved.settings.telemetryFingerprint),
+                ),
+                saved,
             )
         }
 
@@ -119,9 +134,12 @@ class SettingsRepositoryImplTest {
 
             val result = settingsRepository.save(AppSettings(mtu = 1800))
             assertEquals(SettingsSaveResult.Failure(DataFailure.IO_ERROR), result)
+            val published = settingsRepository.state.first() as SettingsDataState.Ready
             assertEquals(
-                SettingsDataState.Ready(AppSettings(mtu = 1420)),
-                settingsRepository.state.first(),
+                SettingsDataState.Ready(
+                    AppSettings(mtu = 1420).copy(telemetryFingerprint = published.settings.telemetryFingerprint),
+                ),
+                published,
             )
         }
 

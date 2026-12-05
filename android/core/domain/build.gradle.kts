@@ -18,7 +18,17 @@ kotlin {
 
     sourceSets {
         val main by getting {
-            kotlin.srcDirs("model", "parser", "config", "subscription", "tunnel", "repository", "usecase", "util")
+            kotlin.srcDirs(
+                "model",
+                "parser",
+                "config",
+                "subscription",
+                "telemetry",
+                "tunnel",
+                "repository",
+                "usecase",
+                "util",
+            )
         }
     }
 }

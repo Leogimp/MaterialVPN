@@ -2,12 +2,14 @@ package com.materialvpn.di
 
 import android.content.Context
 import android.os.SystemClock
+import com.materialvpn.BuildConfig
 import com.materialvpn.core.data.di.DataModule
 import com.materialvpn.core.data.persistence.AppDataStore
 import com.materialvpn.core.data.ping.TcpProfilePinger
 import com.materialvpn.core.data.ping.UnderlyingNetworkSocketBinder
 import com.materialvpn.core.data.remote.OkHttpSubscriptionRemoteDataSource
 import com.materialvpn.core.data.remote.SubscriptionRemoteDataSource
+import com.materialvpn.core.data.telemetry.ProtelemetryReporter
 import com.materialvpn.core.domain.repository.ConfigRepository
 import com.materialvpn.core.domain.repository.ProfilePinger
 import com.materialvpn.core.domain.repository.SettingsRepository
@@ -26,6 +28,8 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 
 /** Monotonic clock shared by the tunnel engine and the statistics screens. */
 object SystemElapsedClock : ElapsedTimeClock {
@@ -39,7 +43,7 @@ object SystemElapsedClock : ElapsedTimeClock {
  * restores persisted data and leaves the tunnel disconnected.
  */
 class AppContainer(
-    context: Context,
+    private val context: Context,
 ) {
     val applicationScope: CoroutineScope =
         CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("MaterialVpnAppScope"))
@@ -85,4 +89,39 @@ class AppContainer(
 
     /** Shared system VPN consent dialog coordinator for every connect path. */
     val vpnConsentFlow = VpnConsentFlow(alwaysOnVpnAppProvider = alwaysOnVpnAppReader::read)
+
+    /**
+     * Opt-in beta telemetry ("Protelemetry"). Failure details come from the
+     * controller's lastFailure StateFlow (never the shared events channel,
+     * which is single-consumer and owned by the controller). Details are
+     * prefixed with a severity marker so they pass the shared client-caused
+     * filter; the exception class name (never a secret) is appended.
+     */
+    private val appVersion: String =
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull().orEmpty()
+
+    val protelemetryReporter: ProtelemetryReporter =
+        DataModule.protelemetryReporter(
+            context = context,
+            settingsRepository = settingsRepository,
+            tunnelState = tunnelController.state,
+            tunnelFailureDetails =
+                realTunnelController
+                    ?.lastFailure
+                    ?.filterNotNull()
+                    ?.map { failure ->
+                        "ERROR ${failure.detail}${failure.cause?.let { " (cause: $it)" }}"
+                    }
+                    ?: kotlinx.coroutines.flow.flowOf(),
+            applicationScope = applicationScope,
+            // Injected at build time so the collector token never lives in source.
+            bearerTokenFallback = BuildConfig.TELEMETRY_BEARER_TOKEN,
+            clientVersion = appVersion,
+        )
+
+    init {
+        protelemetryReporter.start()
+    }
 }

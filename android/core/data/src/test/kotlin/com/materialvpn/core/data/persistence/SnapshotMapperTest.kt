@@ -12,8 +12,10 @@ import com.materialvpn.core.domain.model.VlessProfile
 import com.materialvpn.core.domain.model.VlessTransport
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
 
@@ -76,6 +78,41 @@ class SnapshotMapperTest {
         assertEquals(library, restoredLibrary)
         assertEquals(settings, decoded.toSettings())
         assertEquals(SNAPSHOT_SCHEMA_VERSION, snapshot.schemaVersion)
+    }
+
+    @Test
+    fun telemetrySettingsRoundTripThroughSnapshot() {
+        val settings =
+            com.materialvpn.core.domain.model
+                .AppSettings(
+                    mtu = 1400,
+                    tunStack = TunStack.SYSTEM,
+                    telemetryEnabled = true,
+                    telemetryEndpoint = "https://otel.example.invalid:4318",
+                    telemetryToken = "tok",
+                    telemetryFingerprint = "fp-1",
+                )
+
+        val snapshot = buildSnapshot(ConfigLibrary(), settings)
+        val json = Json.encodeToString(AppDataSnapshot.serializer(), snapshot)
+        val decoded = Json.decodeFromString(AppDataSnapshot.serializer(), json)
+
+        assertEquals(settings, decoded.toSettings())
+        assertTrue(decoded.settings.telemetryEnabled)
+        assertEquals("https://otel.example.invalid:4318", decoded.settings.telemetryEndpoint)
+        assertEquals("tok", decoded.settings.telemetryToken)
+        assertEquals("fp-1", decoded.settings.telemetryFingerprint)
+    }
+
+    @Test
+    fun telemetryDefaultsAreOptIn() {
+        val settings =
+            com.materialvpn.core.domain.model
+                .AppSettings()
+
+        assertFalse(settings.telemetryEnabled)
+        assertEquals("https://telem.localcon.space", settings.telemetryEndpoint)
+        assertEquals("", settings.telemetryToken)
     }
 
     @Test
