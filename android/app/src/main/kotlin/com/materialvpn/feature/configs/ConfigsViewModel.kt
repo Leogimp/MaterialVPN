@@ -178,7 +178,10 @@ class ConfigsViewModel(
         }
     }
 
-    private suspend fun connectProfile(profileId: ProfileId, skipWarning: Boolean) {
+    private suspend fun connectProfile(
+        profileId: ProfileId,
+        skipWarning: Boolean,
+    ) {
         val profile =
             _state.value.groups
                 .flatMap { it.profiles }

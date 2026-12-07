@@ -20,11 +20,8 @@ import com.materialvpn.core.domain.util.configWarning
 import com.materialvpn.core.domain.util.selectedProfile
 import com.materialvpn.platform.VpnConsentResult
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -34,6 +31,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
 class HomeViewModel(
     private val configRepository: ConfigRepository,
@@ -286,32 +286,35 @@ class HomeViewModel(
             }
     }
 
-    private suspend fun probeConnectivity(): Boolean = withContext(Dispatchers.IO) {
-        val urls = listOf(
-            "https://connectivitycheck.gstatic.com/generate_204",
-            "https://www.cloudflare.com/cdn-cgi/trace",
-            "https://www.msftconnecttest.com/connecttest.txt",
-        )
-        for (url in urls) {
-            try {
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 4000
-                    readTimeout = 4000
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "MaterialVPN-ConnectivityCheck/1.0")
-                }
+    private suspend fun probeConnectivity(): Boolean =
+        withContext(Dispatchers.IO) {
+            val urls =
+                listOf(
+                    "https://connectivitycheck.gstatic.com/generate_204",
+                    "https://www.cloudflare.com/cdn-cgi/trace",
+                    "https://www.msftconnecttest.com/connecttest.txt",
+                )
+            for (url in urls) {
                 try {
-                    val code = conn.responseCode
-                    if (code in 200..499) return@withContext true
-                } finally {
-                    conn.disconnect()
+                    val conn =
+                        (URL(url).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 4000
+                            readTimeout = 4000
+                            instanceFollowRedirects = true
+                            setRequestProperty("User-Agent", "MaterialVPN-ConnectivityCheck/1.0")
+                        }
+                    try {
+                        val code = conn.responseCode
+                        if (code in 200..499) return@withContext true
+                    } finally {
+                        conn.disconnect()
+                    }
+                } catch (_: Exception) {
+                    // try next endpoint
                 }
-            } catch (_: Exception) {
-                // try next endpoint
             }
+            false
         }
-        false
-    }
 
     /** The user accepted the system VPN dialog; restart the pending connect. */
     fun onVpnConsentResult(result: VpnConsentResult) {
