@@ -103,6 +103,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _addMessage = "";
     private bool _addMessageIsError;
 
+    private bool _isConfigWarningOpen;
+    private string _configWarningMessage = "";
+    private VlessProfile? _pendingConnectProfile;
+    private CancellationTokenSource? _probeCts;
+    private bool _suppressNextProbe;
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public ObservableCollection<VlessProfile> Profiles { get; } = new();
@@ -142,6 +148,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
             if (int.TryParse(o?.ToString(), out var i)) SelectedPageIndex = i;
         });
         ShowNodesCommand = new RelayCommand(_ => SelectedPageIndex = 1);
+        ManageConfigsFromWarningCommand = new RelayCommand(_ =>
+        {
+            // "Manage configs" should open config tab. If a broken connection was detected
+            // after connect we already disconnected; just close the warning and navigate.
+            CloseConfigWarning();
+            SelectedPageIndex = 1;
+        });
+        ConnectFromWarningCommand = new RelayCommand(async _ => await ConnectFromWarningAsync());
     }
 
     // ----- profile groups -----
@@ -348,6 +362,33 @@ public sealed class MainViewModel : INotifyPropertyChanged
         AddMessageIsError = isError;
     }
 
+    // ----- config warning popup -----
+
+    public bool IsConfigWarningOpen
+    {
+        get => _isConfigWarningOpen;
+        private set { _isConfigWarningOpen = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsConfigWarningOpen))); }
+    }
+
+    public string ConfigWarningMessage
+    {
+        get => _configWarningMessage;
+        private set { _configWarningMessage = value ?? ""; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ConfigWarningMessage))); }
+    }
+
+    private void ShowConfigWarning(string message, VlessProfile? pendingConnect)
+    {
+        _pendingConnectProfile = pendingConnect;
+        ConfigWarningMessage = message;
+        IsConfigWarningOpen = true;
+    }
+
+    private void CloseConfigWarning()
+    {
+        IsConfigWarningOpen = false;
+        _pendingConnectProfile = null;
+    }
+
     public string DataDirectoryPath => AppPaths.DataDirectory;
 
     // ----- commands -----
@@ -363,6 +404,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand ConnectNodeCommand { get; }
     public ICommand SelectPageCommand { get; }
     public ICommand ShowNodesCommand { get; }
+    public ICommand ManageConfigsFromWarningCommand { get; }
+    public ICommand ConnectFromWarningCommand { get; }
 
     // ----- implementation -----
 
@@ -452,12 +495,140 @@ public sealed class MainViewModel : INotifyPropertyChanged
         return tab.Subscription?.Profiles.ToList() ?? new List<VlessProfile>();
     }
 
+    private static string? GetConfigWarning(VlessProfile p)
+    {
+        if (string.IsNullOrWhiteSpace(p.Host))
+            return "The config is missing a server host.";
+        if (p.Port is <= 0 or > 65535)
+            return "The config has an invalid server port.";
+
+        if (p.Kind == ProxyKind.Shadowsocks)
+        {
+            if (string.IsNullOrWhiteSpace(p.SsMethod))
+                return "The Shadowsocks config is missing an encryption method.";
+            if (string.IsNullOrWhiteSpace(p.SsPassword))
+                return "The Shadowsocks config is missing a password.";
+            return null;
+        }
+
+        if (p.Uuid == Guid.Empty)
+            return "The VLESS config is missing a valid UUID.";
+        if (p.Security == VlessSecurity.Reality && string.IsNullOrWhiteSpace(p.Pbk))
+            return "The Reality config is missing a public key (pbk).";
+        if (p.Transport == VlessTransport.Grpc && string.IsNullOrWhiteSpace(p.ServiceName))
+            return "The gRPC config is missing a service name.";
+        return null;
+    }
+
+    private void CancelProbe()
+    {
+        var cts = Interlocked.Exchange(ref _probeCts, null);
+        try { cts?.Cancel(); } catch { }
+        try { cts?.Dispose(); } catch { }
+    }
+
+    private void StartPostConnectProbe(VlessProfile? profile)
+    {
+        CancelProbe();
+        if (profile == null) return;
+        if (_suppressNextProbe)
+        {
+            _suppressNextProbe = false;
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _probeCts = cts;
+        var ct = cts.Token;
+        var target = profile;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                // Give the tunnel/routes a moment to settle before probing.
+                await Task.Delay(2500, ct);
+                if (ct.IsCancellationRequested) return;
+                if (_core.State != CoreState.Connected || !ReferenceEquals(_selected, target)) return;
+
+                var ok = await ProbeConnectivityAsync(ct);
+                if (ct.IsCancellationRequested || ok) return;
+                if (_core.State != CoreState.Connected || !ReferenceEquals(_selected, target)) return;
+
+                VpnCore.AppPaths.Log("Post-connect connectivity probe failed for " + (target.Name ?? target.Host));
+                var disp = Application.Current?.Dispatcher;
+                if (disp == null) return;
+                disp.InvokeAsync(() => _ = HandleFailedProbeAsync(target));
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                VpnCore.AppPaths.Log("Post-connect probe error: " + ex.Message);
+            }
+        }, CancellationToken.None);
+    }
+
+    private async Task HandleFailedProbeAsync(VlessProfile target)
+    {
+        try
+        {
+            if (_core.State != CoreState.Connected || !ReferenceEquals(_selected, target)) return;
+            CancelProbe();
+            await _core.StopAsync();
+            Status = "Connection is not working because of the config.";
+            ShowConfigWarning(
+                "Connection is not working because of the config.\n\nThe VPN tunnel started, but the config could not reach the internet.",
+                target);
+        }
+        catch (Exception ex)
+        {
+            VpnCore.AppPaths.Log("HandleFailedProbeAsync error: " + ex.Message);
+        }
+    }
+
+    private static async Task<bool> ProbeConnectivityAsync(CancellationToken ct)
+    {
+        // Try a few lightweight endpoints; any HTTP response means the config works.
+        string[] urls =
+        {
+            "https://connectivitycheck.gstatic.com/generate_204",
+            "https://www.cloudflare.com/cdn-cgi/trace",
+            "https://www.msftconnecttest.com/connecttest.txt"
+        };
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("MaterialVPN-ConnectivityCheck/1.0");
+
+        foreach (var url in urls)
+        {
+            if (ct.IsCancellationRequested) return false;
+            try
+            {
+                using var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+                var code = (int)resp.StatusCode;
+                if (code >= 200 && code < 500)
+                    return true;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return false;
+            }
+            catch
+            {
+                // try next endpoint
+            }
+        }
+
+        return false;
+    }
+
     private async Task ToggleConnectAsync()
     {
         VpnCore.AppPaths.Log($"Orb clicked: state={_core.State} selected={_selected?.Name ?? "(none)"}");
         if (_core.State is CoreState.Connected or CoreState.Connecting)
         {
             Status = "Disconnecting...";
+            CancelProbe();
             await _core.StopAsync();
             Status = "";
             VpnCore.AppPaths.Log("Disconnect done");
@@ -470,8 +641,40 @@ public sealed class MainViewModel : INotifyPropertyChanged
             VpnCore.AppPaths.Log("Orb clicked with no selection");
             return;
         }
+
+        var warning = GetConfigWarning(_selected);
+        if (warning != null)
+        {
+            VpnCore.AppPaths.Log("Config warning before connect: " + warning);
+            ShowConfigWarning(warning + "\n\nConnection may not work because of the config.", _selected);
+            return;
+        }
+
+        _suppressNextProbe = false;
         Status = "Connecting...";
         await _core.StartAsync(_selected, ParseMtu(), SelectedStack);
+    }
+
+    private async Task ConnectFromWarningAsync()
+    {
+        var profile = _pendingConnectProfile ?? _selected;
+        CloseConfigWarning();
+        if (profile == null)
+        {
+            Status = "Select a config first";
+            SelectedPageIndex = 1;
+            return;
+        }
+        if (_core.State is CoreState.Connected or CoreState.Connecting)
+        {
+            CancelProbe();
+            await _core.StopAsync();
+        }
+        Selected = profile;
+        // User explicitly chose to connect despite the warning; don't immediately warn again.
+        _suppressNextProbe = true;
+        Status = "Connecting...";
+        await _core.StartAsync(profile, ParseMtu(), SelectedStack);
     }
 
     private void OnCoreState(CoreState s)
@@ -486,6 +689,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 StatusDisplay = "Off";
                 OrbIcon = GlyphPower;
                 Status = "";
+                CancelProbe();
                 StopMonitors();
                 DownText = "0.0"; UpText = "0.0";
                 LatencyText = LatencyFromDescription(_selected?.Description) ?? "--ms";
@@ -494,6 +698,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 HeaderLabel = "Establishing Connection";
                 StatusDisplay = "Connecting";
                 OrbIcon = GlyphPower;
+                CancelProbe();
                 break;
             case CoreState.Connected:
                 HeaderLabel = "Connection Established";
@@ -501,6 +706,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 OrbIcon = GlyphPower;
                 Status = "";
                 StartMonitors();
+                StartPostConnectProbe(_selected);
                 break;
             case CoreState.Error:
                 HeaderLabel = "Connection Failed";
@@ -508,6 +714,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 OrbIcon = GlyphPower;
                 Status = _core.LastError ?? "Unknown error";
                 VpnCore.AppPaths.Log("Core error: " + (_core.LastError ?? "unknown"));
+                CancelProbe();
                 StopMonitors();
                 break;
         }

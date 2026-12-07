@@ -12,6 +12,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -150,6 +151,24 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+
+        state.configWarning?.let { warning ->
+            AlertDialog(
+                onDismissRequest = { /* explicit action required */ },
+                title = { Text(text = stringResource(R.string.home_config_warning_title)) },
+                text = { Text(text = warning.message) },
+                confirmButton = {
+                    TextButton(onClick = { onEvent(HomeEvent.ConnectAnywayFromWarning) }) {
+                        Text(stringResource(R.string.home_config_warning_connect))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { onEvent(HomeEvent.ManageConfigsFromWarning) }) {
+                        Text(stringResource(R.string.home_config_warning_manage))
+                    }
+                },
+            )
         }
     }
 }

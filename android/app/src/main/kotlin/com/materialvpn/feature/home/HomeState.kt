@@ -12,6 +12,12 @@ data class HomeUiState(
     val uploadMbps: Double = 0.0,
     val statsAvailable: Boolean = false,
     val message: ScreenMessage? = null,
+    val configWarning: ConfigWarning? = null,
+)
+
+data class ConfigWarning(
+    val message: String,
+    val profile: com.materialvpn.core.domain.model.VlessProfile? = null,
 )
 
 sealed interface HomeEvent {
@@ -22,6 +28,10 @@ sealed interface HomeEvent {
     data object OpenVpnSettings : HomeEvent
 
     data object DismissMessage : HomeEvent
+
+    data object ManageConfigsFromWarning : HomeEvent
+
+    data object ConnectAnywayFromWarning : HomeEvent
 }
 
 enum class HomeScreenMessageKey {

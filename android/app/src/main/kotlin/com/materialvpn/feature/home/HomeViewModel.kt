@@ -16,8 +16,14 @@ import com.materialvpn.core.domain.tunnel.TunnelStatsSnapshot
 import com.materialvpn.core.domain.tunnel.TunnelStatsSource
 import com.materialvpn.core.domain.tunnel.TunnelStatsStatus
 import com.materialvpn.core.domain.util.StatsCalculator
+import com.materialvpn.core.domain.util.configWarning
 import com.materialvpn.core.domain.util.selectedProfile
 import com.materialvpn.platform.VpnConsentResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +54,8 @@ class HomeViewModel(
     private var statsJob: Job? = null
     private var previousSnapshot: TunnelStatsSnapshot? = null
     private val statsWindowActive = MutableStateFlow(false)
+    private var probeJob: Job? = null
+    private var suppressNextProbe: Boolean = false
 
     init {
         viewModelScope.launch {
@@ -58,6 +66,7 @@ class HomeViewModel(
             ) { dataState, tunnelState, session ->
                 Triple(dataState, tunnelState, session)
             }.collectLatest { (dataState, tunnelState, session) ->
+                val previousTunnelState = _state.value.tunnelState
                 val selected = (dataState as? ConfigDataState.Ready)?.library?.selectedProfile()
                 val profileName = selected?.profile?.name ?: selected?.profile?.host
                 val latency = selected?.latencyMs
@@ -78,6 +87,15 @@ class HomeViewModel(
                                 _state.value.message
                             },
                     )
+                if (tunnelState == TunnelState.CONNECTED && previousTunnelState != TunnelState.CONNECTED) {
+                    startPostConnectProbe(selected?.profile)
+                }
+                if (tunnelState == TunnelState.DISCONNECTED ||
+                    tunnelState == TunnelState.ERROR ||
+                    tunnelState == TunnelState.REVOKED
+                ) {
+                    cancelProbe()
+                }
                 observeStats(session)
             }
         }
@@ -137,7 +155,17 @@ class HomeViewModel(
             HomeEvent.OpenConfigs -> _events.tryEmit(HomeEvent.OpenConfigs)
             HomeEvent.OpenVpnSettings -> _events.tryEmit(HomeEvent.OpenVpnSettings)
             HomeEvent.DismissMessage -> _state.value = _state.value.copy(message = null)
+            HomeEvent.ManageConfigsFromWarning -> {
+                _state.value = _state.value.copy(configWarning = null)
+                _events.tryEmit(HomeEvent.OpenConfigs)
+            }
+            HomeEvent.ConnectAnywayFromWarning -> connectAnywayFromWarning()
         }
+    }
+
+    private fun cancelProbe() {
+        probeJob?.cancel()
+        probeJob = null
     }
 
     private fun toggleTunnel() {
@@ -149,6 +177,7 @@ class HomeViewModel(
                 currentState == TunnelState.PREPARING ||
                 currentState == TunnelState.RECONNECTING
             ) {
+                cancelProbe()
                 tunnelController.stop()
             } else {
                 val dataState = configRepository.state.value
@@ -162,38 +191,126 @@ class HomeViewModel(
                     _events.tryEmit(HomeEvent.OpenConfigs)
                     return@launch
                 }
-                val settings = currentSettings()
-                // starting from ERROR or REVOKED fails until reset: clear the
-                // tunnel first so a retry actually works
-                if (currentState == TunnelState.ERROR || currentState == TunnelState.REVOKED) {
-                    tunnelController.reset()
+                val warning = selected.profile.configWarning()
+                if (warning != null) {
+                    _state.value =
+                        _state.value.copy(
+                            configWarning =
+                                ConfigWarning(
+                                    message = warning + "\n\nConnection may not work because of the config.",
+                                    profile = selected.profile,
+                                ),
+                        )
+                    return@launch
                 }
-                when (val result = tunnelController.start(selected.profile, settings)) {
-                    is TunnelStartResult.Started -> Unit
-                    TunnelStartResult.NeedsVpnConsent -> {
-                        val intent = consentIntentProvider?.invoke()
-                        if (intent == null || consentFlow == null) {
-                            _state.value =
-                                _state.value.copy(
-                                    message =
-                                        ScreenMessage(
-                                            HomeScreenMessageKey.TOGGLE_FAILED,
-                                            ScreenMessageTone.ERROR,
-                                        ),
-                                )
-                        } else {
-                            consentFlow.launch(intent, ::onVpnConsentResult)
-                        }
-                    }
-                    is TunnelStartResult.Failed -> {
-                        _state.value =
-                            _state.value.copy(
-                                message = ScreenMessage(HomeScreenMessageKey.TOGGLE_FAILED, ScreenMessageTone.ERROR),
-                            )
-                    }
-                }
+                suppressNextProbe = false
+                startProfile(selected.profile, currentSettings(), currentState)
             }
         }
+    }
+
+    private fun connectAnywayFromWarning() {
+        val warning = _state.value.configWarning ?: return
+        val profile = warning.profile ?: return
+        _state.value = _state.value.copy(configWarning = null)
+        suppressNextProbe = true
+        val currentState = _state.value.tunnelState
+        viewModelScope.launch {
+            startProfile(profile, currentSettings(), currentState)
+        }
+    }
+
+    private suspend fun startProfile(
+        profile: com.materialvpn.core.domain.model.VlessProfile,
+        settings: AppSettings,
+        currentState: TunnelState,
+    ) {
+        // starting from ERROR or REVOKED fails until reset: clear the
+        // tunnel first so a retry actually works
+        if (currentState == TunnelState.ERROR || currentState == TunnelState.REVOKED) {
+            tunnelController.reset()
+        }
+        when (tunnelController.start(profile, settings)) {
+            is TunnelStartResult.Started -> Unit
+            TunnelStartResult.NeedsVpnConsent -> {
+                val intent = consentIntentProvider?.invoke()
+                if (intent == null || consentFlow == null) {
+                    _state.value =
+                        _state.value.copy(
+                            message =
+                                ScreenMessage(
+                                    HomeScreenMessageKey.TOGGLE_FAILED,
+                                    ScreenMessageTone.ERROR,
+                                ),
+                        )
+                } else {
+                    consentFlow.launch(intent, ::onVpnConsentResult)
+                }
+            }
+            is TunnelStartResult.Failed -> {
+                _state.value =
+                    _state.value.copy(
+                        message = ScreenMessage(HomeScreenMessageKey.TOGGLE_FAILED, ScreenMessageTone.ERROR),
+                    )
+            }
+        }
+    }
+
+    private fun startPostConnectProbe(profile: com.materialvpn.core.domain.model.VlessProfile?) {
+        cancelProbe()
+        if (profile == null) return
+        if (tunnelController.mode != TunnelMode.REAL) return
+        if (suppressNextProbe) {
+            suppressNextProbe = false
+            return
+        }
+        val profileName = profile.name.ifBlank { profile.host }
+        probeJob =
+            viewModelScope.launch {
+                delay(2500)
+                if (tunnelController.state.value != TunnelState.CONNECTED) return@launch
+                val ok = probeConnectivity()
+                if (!ok && tunnelController.state.value == TunnelState.CONNECTED) {
+                    tunnelController.stop()
+                    _state.value =
+                        _state.value.copy(
+                            configWarning =
+                                ConfigWarning(
+                                    message =
+                                        "Connection is not working because of the config.\n\n" +
+                                            "The VPN tunnel started, but the config could not reach the internet.",
+                                    profile = profile,
+                                ),
+                        )
+                }
+            }
+    }
+
+    private suspend fun probeConnectivity(): Boolean = withContext(Dispatchers.IO) {
+        val urls = listOf(
+            "https://connectivitycheck.gstatic.com/generate_204",
+            "https://www.cloudflare.com/cdn-cgi/trace",
+            "https://www.msftconnecttest.com/connecttest.txt",
+        )
+        for (url in urls) {
+            try {
+                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 4000
+                    readTimeout = 4000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "MaterialVPN-ConnectivityCheck/1.0")
+                }
+                try {
+                    val code = conn.responseCode
+                    if (code in 200..499) return@withContext true
+                } finally {
+                    conn.disconnect()
+                }
+            } catch (_: Exception) {
+                // try next endpoint
+            }
+        }
+        false
     }
 
     /** The user accepted the system VPN dialog; restart the pending connect. */

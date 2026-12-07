@@ -133,6 +133,24 @@ fun ConfigsScreen(
                 }
             }
 
+            state.configWarning?.let { warning ->
+                AlertDialog(
+                    onDismissRequest = { /* explicit action required */ },
+                    title = { Text(text = stringResource(R.string.home_config_warning_title)) },
+                    text = { Text(text = warning.message) },
+                    confirmButton = {
+                        TextButton(onClick = { onEvent(ConfigsEvent.ConnectAnywayFromWarning) }) {
+                            Text(stringResource(R.string.home_config_warning_connect))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { onEvent(ConfigsEvent.ManageConfigsFromWarning) }) {
+                            Text(stringResource(R.string.home_config_warning_manage))
+                        }
+                    },
+                )
+            }
+
             val selectedGroup =
                 state.groups.firstOrNull { it.id == state.selectedGroupId } ?: state.groups.firstOrNull()
 

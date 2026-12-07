@@ -15,6 +15,7 @@ import com.materialvpn.core.domain.tunnel.TunnelController
 import com.materialvpn.core.domain.tunnel.TunnelStartResult
 import com.materialvpn.core.domain.tunnel.TunnelState
 import com.materialvpn.core.domain.usecase.PingProfilesUseCase
+import com.materialvpn.core.domain.util.configWarning
 import com.materialvpn.platform.VpnConsentResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,12 @@ data class ConfigsUiState(
     val message: ScreenMessage? = null,
     val pendingDeleteProfile: StoredProfile? = null,
     val pendingDeleteGroup: ConfigGroup? = null,
+    val configWarning: ConfigWarning? = null,
+)
+
+data class ConfigWarning(
+    val message: String,
+    val profileId: ProfileId,
 )
 
 sealed interface ConfigsEvent {
@@ -75,6 +82,10 @@ sealed interface ConfigsEvent {
     data object PingSelectedGroup : ConfigsEvent
 
     data object DismissMessage : ConfigsEvent
+
+    data object ManageConfigsFromWarning : ConfigsEvent
+
+    data object ConnectAnywayFromWarning : ConfigsEvent
 }
 
 enum class ScreenMessageTone { INFO, ERROR }
@@ -167,6 +178,87 @@ class ConfigsViewModel(
         }
     }
 
+    private suspend fun connectProfile(profileId: ProfileId, skipWarning: Boolean) {
+        val profile =
+            _state.value.groups
+                .flatMap { it.profiles }
+                .firstOrNull { it.id == profileId } ?: return
+
+        if (!skipWarning) {
+            val warning = profile.profile.configWarning()
+            if (warning != null) {
+                _state.value =
+                    _state.value.copy(
+                        configWarning =
+                            ConfigWarning(
+                                message = warning + "\n\nConnection may not work because of the config.",
+                                profileId = profileId,
+                            ),
+                    )
+                return
+            }
+        }
+
+        // Desktop parity (ConnectNodeCommand): connecting a row
+        // also makes it the selected profile, so Home reflects
+        // the node being connected.
+        configRepository.selectProfile(profile.id)
+        val settings = currentSettings()
+        when (val result = tunnelController.start(profile.profile, settings)) {
+            is TunnelStartResult.Started -> Unit
+            TunnelStartResult.NeedsVpnConsent -> {
+                // First connection: surface the system VPN
+                // consent dialog; a grant retries the connect.
+                val intent = consentIntentProvider?.invoke()
+                if (intent == null || consentFlow == null) {
+                    _state.value =
+                        _state.value.copy(
+                            message =
+                                ScreenMessage(
+                                    ScreenMessageKey.CONNECT_FAILED,
+                                    ScreenMessageTone.ERROR,
+                                ),
+                        )
+                } else {
+                    consentFlow.launch(intent) { consentResult ->
+                        when (consentResult) {
+                            VpnConsentResult.Granted -> onEvent(ConfigsEvent.Connect(profileId))
+                            VpnConsentResult.Denied ->
+                                _state.value =
+                                    _state.value.copy(
+                                        message =
+                                            ScreenMessage(
+                                                ScreenMessageKey.CONSENT_DENIED,
+                                                ScreenMessageTone.INFO,
+                                            ),
+                                    )
+                            is VpnConsentResult.BlockedByAlwaysOn ->
+                                _state.value =
+                                    _state.value.copy(
+                                        message =
+                                            ScreenMessage(
+                                                ScreenMessageKey.ALWAYS_ON_VPN_BLOCKED,
+                                                ScreenMessageTone.ERROR,
+                                                listOf(consentResult.app.label),
+                                            ),
+                                    )
+                        }
+                    }
+                }
+            }
+            is TunnelStartResult.Failed -> {
+                _state.value =
+                    _state.value.copy(
+                        message =
+                            ScreenMessage(
+                                ScreenMessageKey.CONNECT_FAILED,
+                                ScreenMessageTone.ERROR,
+                            ),
+                    )
+            }
+        }
+    }
+
     fun onEvent(event: ConfigsEvent) {
         when (event) {
             is ConfigsEvent.SelectGroup ->
@@ -179,71 +271,16 @@ class ConfigsViewModel(
                 }
             is ConfigsEvent.Connect ->
                 viewModelScope.launch {
-                    val profile =
-                        _state.value.groups
-                            .flatMap { it.profiles }
-                            .firstOrNull { it.id == event.profileId }
-                    if (profile != null) {
-                        // Desktop parity (ConnectNodeCommand): connecting a row
-                        // also makes it the selected profile, so Home reflects
-                        // the node being connected.
-                        configRepository.selectProfile(profile.id)
-                        val settings = currentSettings()
-                        when (val result = tunnelController.start(profile.profile, settings)) {
-                            is TunnelStartResult.Started -> Unit
-                            is TunnelStartResult.NeedsVpnConsent -> {
-                                // First connection: surface the system VPN
-                                // consent dialog; a grant retries the connect.
-                                val intent = consentIntentProvider?.invoke()
-                                if (intent == null || consentFlow == null) {
-                                    _state.value =
-                                        _state.value.copy(
-                                            message =
-                                                ScreenMessage(
-                                                    ScreenMessageKey.CONNECT_FAILED,
-                                                    ScreenMessageTone.ERROR,
-                                                ),
-                                        )
-                                } else {
-                                    consentFlow.launch(intent) { result ->
-                                        when (result) {
-                                            VpnConsentResult.Granted -> onEvent(ConfigsEvent.Connect(event.profileId))
-                                            VpnConsentResult.Denied ->
-                                                _state.value =
-                                                    _state.value.copy(
-                                                        message =
-                                                            ScreenMessage(
-                                                                ScreenMessageKey.CONSENT_DENIED,
-                                                                ScreenMessageTone.INFO,
-                                                            ),
-                                                    )
-                                            is VpnConsentResult.BlockedByAlwaysOn ->
-                                                _state.value =
-                                                    _state.value.copy(
-                                                        message =
-                                                            ScreenMessage(
-                                                                ScreenMessageKey.ALWAYS_ON_VPN_BLOCKED,
-                                                                ScreenMessageTone.ERROR,
-                                                                listOf(result.app.label),
-                                                            ),
-                                                    )
-                                        }
-                                    }
-                                }
-                            }
-                            is TunnelStartResult.Failed -> {
-                                _state.value =
-                                    _state.value.copy(
-                                        message =
-                                            ScreenMessage(
-                                                ScreenMessageKey.CONNECT_FAILED,
-                                                ScreenMessageTone.ERROR,
-                                            ),
-                                    )
-                            }
-                        }
-                    }
+                    connectProfile(event.profileId, skipWarning = false)
                 }
+            ConfigsEvent.ManageConfigsFromWarning -> {
+                _state.value = _state.value.copy(configWarning = null)
+            }
+            ConfigsEvent.ConnectAnywayFromWarning -> {
+                val warning = _state.value.configWarning ?: return
+                _state.value = _state.value.copy(configWarning = null)
+                viewModelScope.launch { connectProfile(warning.profileId, skipWarning = true) }
+            }
             is ConfigsEvent.RequestDelete -> {
                 // Desktop parity: the row's delete button removes the profile
                 // right away; the only guard is an active tunnel, reported

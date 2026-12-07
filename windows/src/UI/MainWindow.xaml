@@ -75,6 +75,9 @@
                         <DataTrigger Binding="{Binding IsAddOpen}" Value="True">
                             <Setter Property="IsEnabled" Value="False"/>
                         </DataTrigger>
+                        <DataTrigger Binding="{Binding IsConfigWarningOpen}" Value="True">
+                            <Setter Property="IsEnabled" Value="False"/>
+                        </DataTrigger>
                     </Style.Triggers>
                 </Style>
             </Grid.Style>
@@ -711,6 +714,41 @@
                         </StackPanel>
                     </Button>
                 </Grid>
+            </Border>
+        </Grid>
+
+        <!--  =======================  CONFIG WARNING OVERLAY  =======================  -->
+        <Grid Grid.Row="0" Grid.RowSpan="3" Background="#CC0F1115"
+              Visibility="{Binding IsConfigWarningOpen, Converter={StaticResource BoolToVisibility}}"
+              Panel.ZIndex="20">
+            <Border Margin="24" VerticalAlignment="Center" MaxWidth="360"
+                    Background="{StaticResource BrushSurfaceContainerHigh}" CornerRadius="24"
+                    Padding="24" BorderBrush="{StaticResource BrushDivider}" BorderThickness="1">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.35" Color="Black"/>
+                </Border.Effect>
+                <StackPanel>
+                    <Border Width="48" Height="48" CornerRadius="16" Background="#33F2B8B5" HorizontalAlignment="Left">
+                        <TextBlock Text="&#xE7BA;" Style="{StaticResource GlyphStyle}" FontSize="22"
+                                   Foreground="{StaticResource BrushError}"/>
+                    </Border>
+                    <TextBlock Text="Config may not work" FontSize="20" FontWeight="SemiBold" Margin="0,16,0,0"
+                               Foreground="{StaticResource BrushOnSurface}"/>
+                    <TextBlock Text="{Binding ConfigWarningMessage}" Margin="0,10,0,0" TextWrapping="Wrap"
+                               Foreground="{StaticResource BrushOnSurfaceVariant}" FontSize="13" LineHeight="20"/>
+                    <Grid Margin="0,22,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Content="Manage configs" Command="{Binding ManageConfigsFromWarningCommand}" Padding="0,11"
+                                AutomationProperties.Name="Manage configs"/>
+                        <Button Grid.Column="2" Style="{StaticResource FilledButtonStyle}" Content="Connect"
+                                Command="{Binding ConnectFromWarningCommand}" Padding="0,11"
+                                AutomationProperties.Name="Connect anyway"/>
+                    </Grid>
+                </StackPanel>
             </Border>
         </Grid>
         </Grid>
