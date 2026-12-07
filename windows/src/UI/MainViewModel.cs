@@ -511,8 +511,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
             return null;
         }
 
-        if (p.Uuid == Guid.Empty)
-            return "The VLESS config is missing a valid UUID.";
         if (p.Security == VlessSecurity.Reality && string.IsNullOrWhiteSpace(p.Pbk))
             return "The Reality config is missing a public key (pbk).";
         if (p.Transport == VlessTransport.Grpc && string.IsNullOrWhiteSpace(p.ServiceName))

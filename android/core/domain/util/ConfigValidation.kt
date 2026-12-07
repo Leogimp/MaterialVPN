@@ -20,7 +20,6 @@ fun VlessProfile.configWarning(): String? {
             else -> null
         }
         ProxyKind.VLESS -> when {
-            uuid == UUID(0L, 0L) -> "The VLESS config is missing a valid UUID."
             security == VlessSecurity.REALITY && pbk.isBlank() ->
                 "The Reality config is missing a public key (pbk)."
             transport == VlessTransport.GRPC && serviceName.isBlank() ->
