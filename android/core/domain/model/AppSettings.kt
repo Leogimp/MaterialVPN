@@ -25,7 +25,7 @@ enum class ThemeColor {
 
 data class AppSettings(
     val mtu: Int = 1400,
-    val tunStack: TunStack = TunStack.SYSTEM,
+    val tunStack: TunStack = TunStack.MIXED,
     /** Opt-in beta feedback ("Protelemetry"); off by default. */
     val telemetryEnabled: Boolean = false,
     /** Self-hosted OpenTelemetry collector (OTLP/HTTP) base URL. */

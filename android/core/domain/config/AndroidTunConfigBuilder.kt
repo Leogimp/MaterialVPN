@@ -32,6 +32,8 @@ object AndroidTunConfigBuilder {
             if (includeIPv6) add("fd00::1/126")
         }
         normalizeLegacyStack(legacyStack)?.let { put("stack", it) }
+        // Improves UDP mapping stability (QUIC/games) with no TCP throughput cost.
+        put("endpoint_independent_nat", true)
     }
 
     fun buildDns(): JsonObject = buildJsonObject {

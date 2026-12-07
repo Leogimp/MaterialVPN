@@ -26,6 +26,7 @@ class AndroidTunConfigBuilderTest {
         assertNull(tun["strict_route"])
         assertEquals(listOf("172.19.0.1/30"), tun.jsonArray("address").map { it.jsonPrimitive.content })
         assertNull(tun["stack"])
+        assertTrue(tun.boolean("endpoint_independent_nat"))
     }
 
     @Test

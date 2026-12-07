@@ -10,7 +10,7 @@ class AppSettingsTest {
     fun defaultsMatchContract() {
         val settings = AppSettings()
         assertEquals(1400, settings.mtu)
-        assertEquals(TunStack.SYSTEM, settings.tunStack)
+        assertEquals(TunStack.MIXED, settings.tunStack)
         assertEquals(ThemeColor.DYNAMIC, settings.themeColor)
         assertTrue(SettingsValidator.validate(settings))
     }
