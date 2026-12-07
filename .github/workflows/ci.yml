@@ -150,11 +150,17 @@ jobs:
           keystore="$RUNNER_TEMP/material-vpn-release.jks"
           mkdir -p dist
           for unsigned_apk in android/app/build/outputs/apk/release/*-release-unsigned.apk; do
-            # app-arm64-v8a / app-armeabi-v7a
+            # app-arm64-v8a / app-armeabi-v7a -> MaterialVPN(arm64).apk / MaterialVPN(armeabi).apk
             base="$(basename "$unsigned_apk" -release-unsigned.apk)"
             variant="${base#app-}"
+            case "$variant" in
+              arm64-v8a) arch="arm64" ;;
+              armeabi-v7a) arch="armeabi" ;;
+              *) echo "::error::Unexpected ABI variant '$variant' (expected arm64-v8a or armeabi-v7a)"; exit 1 ;;
+            esac
             aligned_apk="$RUNNER_TEMP/${base}-aligned.apk"
-            signed_apk="dist/material-vpn-${version}-${variant}-release.apk"
+            # Parentheses are part of the published filename, so this stays quoted.
+            signed_apk="dist/MaterialVPN(${arch}).apk"
             "$build_tools/zipalign" -f -p 4 "$unsigned_apk" "$aligned_apk"
             "$build_tools/apksigner" sign --ks "$keystore" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --out "$signed_apk" "$aligned_apk"
             "$build_tools/apksigner" verify --print-certs "$signed_apk"
@@ -181,13 +187,11 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
-      - name: Publish and zip
+      - name: Publish
         shell: pwsh
         run: |
           $version = (Select-String -Path "android/app/build.gradle.kts" -Pattern 'versionName\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
           dotnet publish windows/src/UI/MaterialVpn.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$version -o publish
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "publish\*" -DestinationPath "dist/material-vpn-$version-win-x64.zip"
 
       - name: Build installer
         shell: pwsh
@@ -211,9 +215,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: prerelease-windows
-          path: |
-            dist/material-vpn-*-win-x64.zip
-            dist/material-vpn-setup-*-win-x64.exe
+          path: dist/MaterialVPN.exe
           if-no-files-found: error
 
   prerelease-publish:
@@ -231,7 +233,7 @@ jobs:
           name: prerelease-apks
           path: dist
 
-      - name: Download Windows zip
+      - name: Download Windows installer
         uses: actions/download-artifact@v7
         with:
           name: prerelease-windows
@@ -250,13 +252,26 @@ jobs:
           for f in *; do
             sha256sum "$f" > "$f.sha256"
           done
-          zip -r "material-vpn-${version}-checksums.zip" *.sha256
+          zip -r checksums.zip *.sha256
           cd ..
-          assets=(dist/material-vpn-${version}-*-release.apk dist/material-vpn-${version}-win-x64.zip dist/material-vpn-setup-${version}-win-x64.exe dist/material-vpn-${version}-checksums.zip)
+          assets=("dist/MaterialVPN(arm64).apk" "dist/MaterialVPN(armeabi).apk" "dist/MaterialVPN.exe" "dist/checksums.zip")
+          notes=$(cat <<'EOF'
+          Pick the download that matches your device:
+
+          - **MaterialVPN(arm64).apk** — Android, 64-bit ARM. Use this on most phones from the last several years.
+          - **MaterialVPN(armeabi).apk** — Android, 32-bit ARM. Only for older devices.
+          - **MaterialVPN.exe** — Windows installer (64-bit). Run it and follow the setup wizard.
+          - **checksums.zip** — SHA-256 checksums for the files above, to verify your download.
+
+          If an older build is already installed, uninstall it first — installs are rejected when signatures differ.
+          EOF
+          )
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${assets[@]}" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" "${assets[@]}" --prerelease --title "Pre-release ${version} (${BRANCH})" --notes "Automated pre-release from branch \`${BRANCH}\` (commit ${GITHUB_SHA})." --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" "${assets[@]}" --prerelease --title "Pre-release ${version} (${BRANCH})" --notes "${notes}
+
+          Automated pre-release from branch \`${BRANCH}\` (commit ${GITHUB_SHA})." --repo "$GITHUB_REPOSITORY"
           fi
 
   release-main:
@@ -341,15 +356,21 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/material-vpn-release.jks"
-          version="${GITHUB_REF_NAME#android-v}"
           build_tools="$ANDROID_HOME/build-tools/36.0.0"
           keystore="$RUNNER_TEMP/material-vpn-release.jks"
           mkdir -p dist
           for unsigned_apk in android/app/build/outputs/apk/release/*-release-unsigned.apk; do
+            # app-arm64-v8a / app-armeabi-v7a -> MaterialVPN(arm64).apk / MaterialVPN(armeabi).apk
             base="$(basename "$unsigned_apk" -release-unsigned.apk)"
             variant="${base#app-}"
+            case "$variant" in
+              arm64-v8a) arch="arm64" ;;
+              armeabi-v7a) arch="armeabi" ;;
+              *) echo "::error::Unexpected ABI variant '$variant' (expected arm64-v8a or armeabi-v7a)"; exit 1 ;;
+            esac
             aligned_apk="$RUNNER_TEMP/${base}-aligned.apk"
-            signed_apk="dist/material-vpn-${version}-${variant}-release.apk"
+            # Parentheses are part of the published filename, so this stays quoted.
+            signed_apk="dist/MaterialVPN(${arch}).apk"
             "$build_tools/zipalign" -f -p 4 "$unsigned_apk" "$aligned_apk"
             "$build_tools/apksigner" sign --ks "$keystore" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --out "$signed_apk" "$aligned_apk"
             "$build_tools/apksigner" verify --print-certs "$signed_apk"
@@ -376,13 +397,11 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
-      - name: Publish and zip
+      - name: Publish
         shell: pwsh
         run: |
           $version = "${{ github.ref_name }}" -replace '^android-v',''
           dotnet publish windows/src/UI/MaterialVpn.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=$version -o publish
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "publish\*" -DestinationPath "dist/material-vpn-$version-win-x64.zip"
 
       - name: Build installer
         shell: pwsh
@@ -406,9 +425,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: release-windows
-          path: |
-            dist/material-vpn-*-win-x64.zip
-            dist/material-vpn-setup-*-win-x64.exe
+          path: dist/MaterialVPN.exe
           if-no-files-found: error
 
   release-publish:
@@ -423,7 +440,7 @@ jobs:
           name: release-apks
           path: dist
 
-      - name: Download Windows zip
+      - name: Download Windows installer
         uses: actions/download-artifact@v7
         with:
           name: release-windows
@@ -438,9 +455,20 @@ jobs:
           for f in *; do
             sha256sum "$f" > "$f.sha256"
           done
-          zip -r "material-vpn-${version}-checksums.zip" *.sha256
+          zip -r checksums.zip *.sha256
           cd ..
-          assets=(dist/material-vpn-${version}-*-release.apk dist/material-vpn-${version}-win-x64.zip dist/material-vpn-setup-${version}-win-x64.exe dist/material-vpn-${version}-checksums.zip)
+          assets=("dist/MaterialVPN(arm64).apk" "dist/MaterialVPN(armeabi).apk" "dist/MaterialVPN.exe" "dist/checksums.zip")
+          notes=$(cat <<'EOF'
+          Pick the download that matches your device:
+
+          - **MaterialVPN(arm64).apk** — Android, 64-bit ARM. Use this on most phones from the last several years.
+          - **MaterialVPN(armeabi).apk** — Android, 32-bit ARM. Only for older devices.
+          - **MaterialVPN.exe** — Windows installer (64-bit). Run it and follow the setup wizard.
+          - **checksums.zip** — SHA-256 checksums for the files above, to verify your download.
+
+          If an older build is already installed, uninstall it first — installs are rejected when signatures differ.
+          EOF
+          )
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber --repo "$GITHUB_REPOSITORY"
           else
@@ -451,7 +479,7 @@ jobs:
             gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
               --verify-tag \
               --title "Material VPN $version" \
-              --notes "Android: install the signed APK matching your device — arm64-v8a for modern phones, armeabi-v7a for older 32-bit devices. Windows: run the Setup .exe installer (or unzip the win-x64 zip and run MaterialVpn.exe). See checksums zip for SHA-256 files. If an older build is already installed, uninstall it first — installs are rejected when signatures differ." \
+              --notes "$notes" \
               "${prerelease_args[@]}" \
               --repo "$GITHUB_REPOSITORY"
           fi
