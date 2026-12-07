@@ -226,19 +226,20 @@ private fun ConfigsTabPills(
 
             // Cap each pill so ~3 max-length subscriptions fit in the header.
             // Pills are dynamic (sized by name) up to that cap.
-            val maxPillWidth = ((availableWidth - pillGap * 2) / 3).coerceAtLeast(0)
+            val maxPillWidth = ((availableWidth - pillGap * 2) / 3).coerceAtLeast(1)
             val naturalWidths =
                 groups.mapIndexed { index, group ->
                     subcompose("pill-natural-$index") { pillContent(group) }
                         .first()
                         .measure(Constraints())
                         .width
-                        .coerceAtMost(maxPillWidth)
+                        .coerceIn(0, maxPillWidth)
                 }
             val naturalTotal = naturalWidths.sum() + pillGap * (groups.size - 1)
 
             if (constraints.hasBoundedWidth && naturalTotal > availableWidth) {
                 // More tabs than fit: keep capped widths and scroll horizontally.
+                val density = this
                 val scroller =
                     subcompose("pill-scroller") {
                         Row(
@@ -249,15 +250,16 @@ private fun ConfigsTabPills(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             groups.forEachIndexed { index, group ->
-                                Box(modifier = Modifier.width(naturalWidths[index].toDp())) {
+                                val widthDp = with(density) { naturalWidths[index].toDp() }
+                                Box(modifier = Modifier.width(widthDp)) {
                                     pillContent(group)
                                 }
                             }
                         }
                     }.first()
-                        .measure(constraints.copy(minWidth = 0, minHeight = 0))
+                        .measure(Constraints(maxWidth = Constraints.Infinity))
                 layout(
-                    scroller.width.coerceAtLeast(constraints.minWidth),
+                    constraints.maxWidth.coerceAtLeast(constraints.minWidth),
                     scroller.height,
                 ) {
                     scroller.placeRelative(0, 0)
@@ -269,7 +271,7 @@ private fun ConfigsTabPills(
                 val fillWidth = availableWidth.coerceAtLeast(naturalTotal)
                 val extra = (fillWidth - naturalTotal).coerceAtLeast(0)
                 val base = naturalWidths.sum().coerceAtLeast(1)
-                val widths = naturalWidths.toMutableList()
+                val widths = IntArray(groups.size)
                 var assigned = 0
                 for (i in widths.indices) {
                     val w =
@@ -286,7 +288,12 @@ private fun ConfigsTabPills(
                     groups.mapIndexed { index, group ->
                         subcompose("pill-fit-$index") { pillContent(group) }
                             .first()
-                            .measure(Constraints.fixed(widths[index].coerceAtLeast(0), Constraints.Infinity))
+                            .measure(
+                                Constraints(
+                                    minWidth = widths[index],
+                                    maxWidth = widths[index],
+                                ),
+                            )
                     }
                 val rowHeight = placeables.maxOfOrNull { it.height } ?: 0
                 val contentWidth = fillWidth + containerPadding * 2
