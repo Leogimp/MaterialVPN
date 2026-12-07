@@ -27,7 +27,8 @@ class MainActivity : ComponentActivity() {
             }
         appGraph.container.vpnConsentFlow.attachLauncher { intent -> consentLauncher.launch(intent) }
         setContent {
-            val settingsState by appGraph.container.settingsRepository.state.collectAsStateWithLifecycle()
+            val settingsState by appGraph.container.settingsRepository.state
+                .collectAsStateWithLifecycle()
             val themeColor =
                 (settingsState as? SettingsDataState.Ready)?.settings?.themeColor ?: ThemeColor.PURPLE
             MaterialVpnTheme(themeColor = themeColor) {

@@ -107,5 +107,6 @@ fun String.toSnapshotTunStack(): TunStack = TunStack.entries.firstOrNull { it.na
 
 /** Resolves the [ThemeColor] stored as a string, defaulting to the brand purple. */
 fun String.toSnapshotThemeColor(): com.materialvpn.core.domain.model.ThemeColor =
-    com.materialvpn.core.domain.model.ThemeColor.entries.firstOrNull { it.name == this }
+    com.materialvpn.core.domain.model.ThemeColor.entries
+        .firstOrNull { it.name == this }
         ?: com.materialvpn.core.domain.model.ThemeColor.PURPLE
