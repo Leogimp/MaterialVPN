@@ -29,7 +29,7 @@ import com.materialvpn.core.domain.model.ThemeColor
 @Composable
 fun MaterialVpnTheme(
     darkTheme: Boolean = true,
-    themeColor: ThemeColor = ThemeColor.PURPLE,
+    themeColor: ThemeColor = ThemeColor.DYNAMIC,
     content: @Composable () -> Unit,
 ) {
     val dynamic = themeColor == ThemeColor.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

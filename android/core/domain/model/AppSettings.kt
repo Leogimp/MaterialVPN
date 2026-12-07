@@ -11,8 +11,8 @@ enum class TunStack {
 /**
  * App accent/theme color selection. [DYNAMIC] follows the system Material You
  * palette on Android 12+ and falls back to the brand purple on older devices.
- * The rest are fixed Material seed colors; [PURPLE] is the default and preserves
- * the original brand look.
+ * The rest are fixed Material seed colors; [PURPLE] preserves the original
+ * brand look.
  */
 enum class ThemeColor {
     DYNAMIC,
@@ -42,8 +42,8 @@ data class AppSettings(
      * without collecting any device identifier.
      */
     val telemetryFingerprint: String = UUID.randomUUID().toString(),
-    /** User-selected app accent color. Default keeps the original purple brand. */
-    val themeColor: ThemeColor = ThemeColor.PURPLE,
+    /** User-selected app accent color. Default follows system dynamic color. */
+    val themeColor: ThemeColor = ThemeColor.DYNAMIC,
 ) {
     companion object {
         const val DEFAULT_TELEMETRY_ENDPOINT = "https://telem.localcon.space"

@@ -224,21 +224,21 @@ private fun ConfigsTabPills(
                 )
             }
 
-            // Measure every pill at its natural width; let the strip adapt to
-            // content. When pills fit, keep their natural widths (no forced
-            // full-width stretching). When they overflow, the strip scrolls.
+            // Cap each pill so ~3 max-length subscriptions fit in the header.
+            // Pills are dynamic (sized by name) up to that cap.
+            val maxPillWidth = ((availableWidth - pillGap * 2) / 3).coerceAtLeast(0)
             val naturalWidths =
                 groups.mapIndexed { index, group ->
                     subcompose("pill-natural-$index") { pillContent(group) }
                         .first()
                         .measure(Constraints())
                         .width
+                        .coerceAtMost(maxPillWidth)
                 }
             val naturalTotal = naturalWidths.sum() + pillGap * (groups.size - 1)
 
             if (constraints.hasBoundedWidth && naturalTotal > availableWidth) {
-                // Too many tabs: keep natural pill widths and let the strip
-                // scroll horizontally.
+                // More tabs than fit: keep capped widths and scroll horizontally.
                 val scroller =
                     subcompose("pill-scroller") {
                         Row(
@@ -248,7 +248,11 @@ private fun ConfigsTabPills(
                                     .padding(5.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            groups.forEach { group -> pillContent(group) }
+                            groups.forEachIndexed { index, group ->
+                                Box(modifier = Modifier.width(naturalWidths[index].toDp())) {
+                                    pillContent(group)
+                                }
+                            }
                         }
                     }.first()
                         .measure(constraints.copy(minWidth = 0, minHeight = 0))
@@ -259,21 +263,38 @@ private fun ConfigsTabPills(
                     scroller.placeRelative(0, 0)
                 }
             } else {
-                // Tabs fit: place them at natural widths so each button adapts to
-                // its label/amount instead of being stretched to fill the row.
+                // Tabs fit: fill the whole header, distributing extra space
+                // proportionally to each pill's (capped) name width.
+                val totalGap = pillGap * (groups.size - 1)
+                val fillWidth = availableWidth.coerceAtLeast(naturalTotal)
+                val extra = (fillWidth - naturalTotal).coerceAtLeast(0)
+                val base = naturalWidths.sum().coerceAtLeast(1)
+                val widths = naturalWidths.toMutableList()
+                var assigned = 0
+                for (i in widths.indices) {
+                    val w =
+                        if (i == widths.lastIndex) {
+                            (fillWidth - totalGap - assigned).coerceAtLeast(0)
+                        } else {
+                            naturalWidths[i] + extra * naturalWidths[i] / base
+                        }
+                    widths[i] = w
+                    assigned += w
+                }
+
                 val placeables =
                     groups.mapIndexed { index, group ->
                         subcompose("pill-fit-$index") { pillContent(group) }
                             .first()
-                            .measure(Constraints())
+                            .measure(Constraints.fixed(widths[index].coerceAtLeast(0), Constraints.Infinity))
                     }
                 val rowHeight = placeables.maxOfOrNull { it.height } ?: 0
-                val contentWidth = naturalTotal + containerPadding * 2
+                val contentWidth = fillWidth + containerPadding * 2
                 layout(contentWidth.coerceAtLeast(constraints.minWidth), rowHeight + containerPadding * 2) {
                     var x = containerPadding
                     placeables.forEachIndexed { index, placeable ->
                         placeable.placeRelative(x, containerPadding)
-                        x += naturalWidths[index] + pillGap
+                        x += widths[index] + pillGap
                     }
                 }
             }
@@ -303,6 +324,7 @@ private fun ConfigsTabPill(
     Box(
         modifier =
             Modifier
+                .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
                 .background(pillColor)
                 .combinedClickable(
@@ -318,6 +340,7 @@ private fun ConfigsTabPill(
             style = MaterialTheme.typography.labelMedium,
             textAlign = TextAlign.Center,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         )
     }

@@ -673,11 +673,29 @@ public sealed class MainViewModel : INotifyPropertyChanged
             AddInput = "";
             SetAddMessage("");
             IsAddOpen = false;
+            if (addedSub != null)
+                _ = AutoRefreshAddedSubscriptionAsync(addedSub);
         }
         catch (Exception ex)
         {
             VpnCore.AppPaths.Log("ConfirmAdd error: " + ex);
             SetAddMessage("Error: " + ex.Message, isError: true);
+        }
+    }
+
+    private async Task AutoRefreshAddedSubscriptionAsync(Subscription sub)
+    {
+        try
+        {
+            Status = "Updating subscription...";
+            await _subs.RefreshAsync(sub);
+            LoadProfiles();
+            Status = "Subscription updated";
+        }
+        catch (Exception ex)
+        {
+            VpnCore.AppPaths.Log("AutoRefreshAddedSubscription error: " + ex);
+            Status = "Subscription added (update failed)";
         }
     }
 

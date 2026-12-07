@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
             val settingsState by appGraph.container.settingsRepository.state
                 .collectAsStateWithLifecycle()
             val themeColor =
-                (settingsState as? SettingsDataState.Ready)?.settings?.themeColor ?: ThemeColor.PURPLE
+                (settingsState as? SettingsDataState.Ready)?.settings?.themeColor ?: ThemeColor.DYNAMIC
             MaterialVpnTheme(themeColor = themeColor) {
                 val windowSizeClass = calculateWindowSizeClass(this)
                 MaterialVpnApp(appGraph = appGraph, windowSizeClass = windowSizeClass)

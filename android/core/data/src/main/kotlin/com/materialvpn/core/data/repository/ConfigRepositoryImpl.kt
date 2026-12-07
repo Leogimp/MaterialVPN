@@ -109,34 +109,41 @@ class ConfigRepositoryImpl(
         if (!isValidSubscriptionUrl(url)) {
             return ConfigMutationResult.Failure(ConfigFailure.INVALID_SUBSCRIPTION_URL)
         }
-        return store.withMutationLock {
-            val current = currentSnapshot() ?: return@withMutationLock storageFailure()
-            val library = current.toLibrary()
+        val result =
+            store.withMutationLock {
+                val current = currentSnapshot() ?: return@withMutationLock storageFailure()
+                val library = current.toLibrary()
 
-            val duplicate =
-                library.groups.firstOrNull {
-                    it.type == ConfigGroupType.SUBSCRIPTION && it.url == url
+                val duplicate =
+                    library.groups.firstOrNull {
+                        it.type == ConfigGroupType.SUBSCRIPTION && it.url == url
+                    }
+                if (duplicate != null) return@withMutationLock ConfigMutationResult.Duplicate
+
+                val group =
+                    ConfigGroup(
+                        id = ConfigGroupId(idGenerator()),
+                        name = name,
+                        type = ConfigGroupType.SUBSCRIPTION,
+                        url = url,
+                    )
+                // The group is persisted before any network request runs.
+                val updated =
+                    library
+                        .copy(groups = library.groups + group)
+                        .copy(selectedGroupId = group.id, selectedProfileId = null)
+                        .repairSelection()
+                if (publishAfterPersist(current, updated) == null) {
+                    return@withMutationLock storageFailure()
                 }
-            if (duplicate != null) return@withMutationLock ConfigMutationResult.Duplicate
-
-            val group =
-                ConfigGroup(
-                    id = ConfigGroupId(idGenerator()),
-                    name = name,
-                    type = ConfigGroupType.SUBSCRIPTION,
-                    url = url,
-                )
-            // The group is persisted before any network request runs.
-            val updated =
-                library
-                    .copy(groups = library.groups + group)
-                    .copy(selectedGroupId = group.id, selectedProfileId = null)
-                    .repairSelection()
-            if (publishAfterPersist(current, updated) == null) {
-                return@withMutationLock storageFailure()
+                ConfigMutationResult.Success(groupId = group.id)
             }
-            ConfigMutationResult.Success(groupId = group.id)
+
+        // Auto-update the newly added subscription so its configs appear immediately.
+        if (result is ConfigMutationResult.Success) {
+            runCatching { refreshSubscriptions() }
         }
+        return result
     }
 
     override suspend fun refreshSubscriptions(): RefreshSummary {

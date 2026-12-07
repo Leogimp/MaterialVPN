@@ -14,7 +14,7 @@ data class SettingsUiState(
     val tunnelMode: TunnelMode = TunnelMode.DEMO,
     val engineAvailable: Boolean = true,
     val telemetryEnabled: Boolean = false,
-    val selectedThemeColor: ThemeColor = ThemeColor.PURPLE,
+    val selectedThemeColor: ThemeColor = ThemeColor.DYNAMIC,
     val message: ScreenMessage? = null,
 )
 
