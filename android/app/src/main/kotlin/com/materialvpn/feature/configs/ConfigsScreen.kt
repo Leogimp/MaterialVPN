@@ -186,9 +186,9 @@ fun ConfigsScreen(
 
 /** Segmented pill strip matching the desktop group switcher: a fully rounded
  * container holding radio-style pill items. The strip adapts to the tab count:
- * with few tabs every pill stretches proportionally so the control spans the
- * full width, and once the natural widths would overflow, it becomes
- * horizontally scrollable and each pill keeps its natural width. */
+ * pills keep their natural (content) width so the control adapts to the
+ * number/labels of subscriptions, and once the natural widths overflow it
+ * becomes horizontally scrollable. */
 @Composable
 private fun ConfigsTabPills(
     groups: List<ConfigGroup>,
@@ -224,8 +224,9 @@ private fun ConfigsTabPills(
                 )
             }
 
-            // Measure every pill at its natural width once to decide whether
-            // the segmented control fits or must scroll.
+            // Measure every pill at its natural width; let the strip adapt to
+            // content. When pills fit, keep their natural widths (no forced
+            // full-width stretching). When they overflow, the strip scrolls.
             val naturalWidths =
                 groups.mapIndexed { index, group ->
                     subcompose("pill-natural-$index") { pillContent(group) }
@@ -235,37 +236,7 @@ private fun ConfigsTabPills(
                 }
             val naturalTotal = naturalWidths.sum() + pillGap * (groups.size - 1)
 
-            if (constraints.hasBoundedWidth && naturalTotal <= availableWidth) {
-                // Few tabs: stretch the pills proportionally so the strip
-                // spans the full width; no pill ever shrinks below its
-                // natural width because the scale factor is >= 1.
-                val stretchedWidths =
-                    naturalWidths
-                        .map { width ->
-                            (width.toLong() * availableWidth / naturalTotal).toInt()
-                        }.toMutableList()
-                // Distribute the rounding remainder on the last pill.
-                stretchedWidths[stretchedWidths.lastIndex] += availableWidth - stretchedWidths.sum()
-                val placeables =
-                    groups.mapIndexed { index, group ->
-                        subcompose("pill-stretched-$index") { pillContent(group) }
-                            .first()
-                            .measure(
-                                Constraints(
-                                    minWidth = stretchedWidths[index],
-                                    maxWidth = stretchedWidths[index],
-                                ),
-                            )
-                    }
-                val rowHeight = placeables.maxOf { it.height }
-                layout(constraints.maxWidth, rowHeight + containerPadding * 2) {
-                    var x = containerPadding
-                    placeables.forEachIndexed { index, placeable ->
-                        placeable.placeRelative(x, containerPadding)
-                        x += stretchedWidths[index] + pillGap
-                    }
-                }
-            } else {
+            if (constraints.hasBoundedWidth && naturalTotal > availableWidth) {
                 // Too many tabs: keep natural pill widths and let the strip
                 // scroll horizontally.
                 val scroller =
@@ -286,6 +257,24 @@ private fun ConfigsTabPills(
                     scroller.height,
                 ) {
                     scroller.placeRelative(0, 0)
+                }
+            } else {
+                // Tabs fit: place them at natural widths so each button adapts to
+                // its label/amount instead of being stretched to fill the row.
+                val placeables =
+                    groups.mapIndexed { index, group ->
+                        subcompose("pill-fit-$index") { pillContent(group) }
+                            .first()
+                            .measure(Constraints())
+                    }
+                val rowHeight = placeables.maxOfOrNull { it.height } ?: 0
+                val contentWidth = naturalTotal + containerPadding * 2
+                layout(contentWidth.coerceAtLeast(constraints.minWidth), rowHeight + containerPadding * 2) {
+                    var x = containerPadding
+                    placeables.forEachIndexed { index, placeable ->
+                        placeable.placeRelative(x, containerPadding)
+                        x += naturalWidths[index] + pillGap
+                    }
                 }
             }
         }
