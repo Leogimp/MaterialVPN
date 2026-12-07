@@ -26,4 +26,13 @@
     <string name="settings_real_engine_title">Real engine</string>
     <string name="settings_real_engine_body">Connections run through a VPN tunnel with the sing-box engine. Traffic is routed through the selected profile.</string>
     <string name="settings_real_engine_missing_body">The real engine is selected, but the sing-box engine library is not bundled with this build. Connections will fail until it is added.</string>
+    <string name="settings_appearance_title">Appearance</string>
+    <string name="settings_appearance_color">App color</string>
+    <string name="settings_color_dynamic">Dynamic</string>
+    <string name="settings_color_purple">Purple</string>
+    <string name="settings_color_blue">Blue</string>
+    <string name="settings_color_green">Green</string>
+    <string name="settings_color_red">Red</string>
+    <string name="settings_color_orange">Orange</string>
+    <string name="settings_color_selected">Selected</string>
 </resources>

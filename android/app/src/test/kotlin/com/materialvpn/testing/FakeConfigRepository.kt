@@ -43,6 +43,7 @@ class FakeConfigRepository(
     val addManualLinkCalls = mutableListOf<String>()
     val addSubscriptionCalls = mutableListOf<Pair<String, String>>()
     val deleteProfileCalls = mutableListOf<ProfileId>()
+    val deleteGroupCalls = mutableListOf<ConfigGroupId>()
     val selectGroupCalls = mutableListOf<ConfigGroupId>()
     val selectProfileCalls = mutableListOf<ProfileId>()
     val latencyBatches = mutableListOf<Map<ProfileId, Int?>>()
@@ -157,6 +158,17 @@ class FakeConfigRepository(
                         }
                     }
                 }
+            publishLibrary(current.copy(groups = groups).repairSelection())
+            return@withLock true
+        }
+    }
+
+    override suspend fun deleteGroup(groupId: ConfigGroupId): Boolean {
+        return mutex.withLock {
+            deleteGroupCalls += groupId
+            val current = library
+            if (current.groups.none { it.id == groupId }) return@withLock false
+            val groups = current.groups.filterNot { it.id == groupId }
             publishLibrary(current.copy(groups = groups).repairSelection())
             return@withLock true
         }

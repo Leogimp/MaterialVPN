@@ -182,6 +182,19 @@ class ConfigRepositoryImpl(
             true
         }
 
+    override suspend fun deleteGroup(groupId: ConfigGroupId): Boolean =
+        store.withMutationLock {
+            val current = currentSnapshot() ?: return@withMutationLock false
+            val library = current.toLibrary()
+            if (library.groups.none { it.id == groupId }) return@withMutationLock false
+
+            val groups = library.groups.filterNot { it.id == groupId }
+            if (publishAfterPersist(current, library.copy(groups = groups).repairSelection()) == null) {
+                return@withMutationLock false
+            }
+            true
+        }
+
     override suspend fun selectGroup(groupId: ConfigGroupId) {
         store.withMutationLock {
             val current = currentSnapshot() ?: return@withMutationLock

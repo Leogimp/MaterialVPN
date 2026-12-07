@@ -76,6 +76,8 @@ interface ConfigRepository {
 
     suspend fun deleteProfile(profileId: ProfileId): Boolean
 
+    suspend fun deleteGroup(groupId: ConfigGroupId): Boolean
+
     suspend fun selectGroup(groupId: ConfigGroupId)
 
     suspend fun selectProfile(profileId: ProfileId)

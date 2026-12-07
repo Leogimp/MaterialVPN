@@ -8,6 +8,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.materialvpn.core.domain.model.ThemeColor
+import com.materialvpn.core.domain.repository.SettingsDataState
 import com.materialvpn.ui.navigation.MaterialVpnApp
 import com.materialvpn.ui.theme.MaterialVpnTheme
 
@@ -23,7 +27,10 @@ class MainActivity : ComponentActivity() {
             }
         appGraph.container.vpnConsentFlow.attachLauncher { intent -> consentLauncher.launch(intent) }
         setContent {
-            MaterialVpnTheme {
+            val settingsState by appGraph.container.settingsRepository.state.collectAsStateWithLifecycle()
+            val themeColor =
+                (settingsState as? SettingsDataState.Ready)?.settings?.themeColor ?: ThemeColor.PURPLE
+            MaterialVpnTheme(themeColor = themeColor) {
                 val windowSizeClass = calculateWindowSizeClass(this)
                 MaterialVpnApp(appGraph = appGraph, windowSizeClass = windowSizeClass)
             }

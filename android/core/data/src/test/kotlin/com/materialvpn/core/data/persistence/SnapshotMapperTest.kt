@@ -68,7 +68,11 @@ class SnapshotMapperTest {
             )
         val settings =
             com.materialvpn.core.domain.model
-                .AppSettings(mtu = 1420, tunStack = TunStack.GVISOR)
+                .AppSettings(
+                    mtu = 1420,
+                    tunStack = TunStack.GVISOR,
+                    themeColor = com.materialvpn.core.domain.model.ThemeColor.BLUE,
+                )
 
         val snapshot = buildSnapshot(library, settings)
         val json = Json.encodeToString(AppDataSnapshot.serializer(), snapshot)
@@ -195,6 +199,25 @@ class SnapshotMapperTest {
             )
 
         assertThrows(IllegalStateException::class.java) { snapshot.toLibrary() }
+    }
+
+    @Test
+    fun unknownThemeColorFallsBackToPurple() {
+        val snapshot = AppDataSnapshot(settings = SnapshotSettings(themeColor = "NEON"))
+        assertEquals(
+            com.materialvpn.core.domain.model.ThemeColor.PURPLE,
+            snapshot.toSettings().themeColor,
+        )
+    }
+
+    @Test
+    fun missingThemeColorDefaultsToPurple() {
+        val json = """{"schemaVersion":1,"settings":{"mtu":1400,"tunStack":"SYSTEM"}}"""
+        val decoded = Json.decodeFromString(AppDataSnapshot.serializer(), json)
+        assertEquals(
+            com.materialvpn.core.domain.model.ThemeColor.PURPLE,
+            decoded.toSettings().themeColor,
+        )
     }
 
     @Test

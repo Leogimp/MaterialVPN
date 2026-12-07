@@ -1,5 +1,6 @@
 package com.materialvpn.feature.settings
 
+import com.materialvpn.core.domain.model.ThemeColor
 import com.materialvpn.core.domain.model.TunStack
 import com.materialvpn.core.domain.tunnel.TunnelMode
 
@@ -13,6 +14,7 @@ data class SettingsUiState(
     val tunnelMode: TunnelMode = TunnelMode.DEMO,
     val engineAvailable: Boolean = true,
     val telemetryEnabled: Boolean = false,
+    val selectedThemeColor: ThemeColor = ThemeColor.PURPLE,
     val message: ScreenMessage? = null,
 )
 
@@ -28,6 +30,11 @@ sealed interface SettingsEvent {
     /** Opt-in beta feedback ("Protelemetry"); saved immediately. */
     data class TelemetryToggled(
         val enabled: Boolean,
+    ) : SettingsEvent
+
+    /** Accent color selection; saved immediately like the telemetry toggle. */
+    data class ThemeColorSelected(
+        val color: ThemeColor,
     ) : SettingsEvent
 
     data object Save : SettingsEvent

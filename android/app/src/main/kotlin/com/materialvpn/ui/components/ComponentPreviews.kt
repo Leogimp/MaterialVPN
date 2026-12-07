@@ -46,7 +46,7 @@ import com.materialvpn.ui.theme.MaterialVpnTheme
 )
 @Composable
 internal fun ComponentsCompactPreview() {
-    MaterialVpnTheme(darkTheme = true, dynamicColor = false) {
+    MaterialVpnTheme(darkTheme = true) {
         ComponentGallery()
     }
 }
@@ -59,7 +59,7 @@ internal fun ComponentsCompactPreview() {
 )
 @Composable
 internal fun ComponentsExpandedPreview() {
-    MaterialVpnTheme(darkTheme = true, dynamicColor = false) {
+    MaterialVpnTheme(darkTheme = true) {
         ComponentGallery()
     }
 }
@@ -71,7 +71,7 @@ internal fun ComponentsExpandedPreview() {
 )
 @Composable
 internal fun ComponentsExpandedLightPreview() {
-    MaterialVpnTheme(darkTheme = false, dynamicColor = false) {
+    MaterialVpnTheme(darkTheme = false) {
         ComponentGallery()
     }
 }
@@ -85,7 +85,7 @@ internal fun ComponentsExpandedLightPreview() {
 )
 @Composable
 internal fun ComponentsCompactLargeRtlPreview() {
-    MaterialVpnTheme(darkTheme = false, dynamicColor = false) {
+    MaterialVpnTheme(darkTheme = false) {
         ComponentGallery()
     }
 }

@@ -1,36 +1,55 @@
 package com.materialvpn.feature.settings
 
+import android.os.Build
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.materialvpn.R
+import com.materialvpn.core.domain.model.ThemeColor
 import com.materialvpn.core.domain.model.TunStack
 import com.materialvpn.ui.components.VpnCard
 import com.materialvpn.ui.components.VpnScaffold
@@ -68,6 +87,7 @@ fun SettingsScreen(
                 StackSelector(state = state, onEvent = onEvent)
                 SaveButton(state = state, onEvent = onEvent)
             }
+            AppearanceCard(state = state, onEvent = onEvent)
             state.message?.let { message ->
                 Text(
                     text = messageText(message),
@@ -261,6 +281,148 @@ private fun EngineCard(state: SettingsUiState) {
         )
     }
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AppearanceCard(
+    state: SettingsUiState,
+    onEvent: (SettingsEvent) -> Unit,
+) {
+    val supportsDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val options =
+        buildList {
+            // Show Dynamic when supported, or when it's already selected (e.g. restored
+            // setting on an older device) so the user can see and change it.
+            if (supportsDynamic || state.selectedThemeColor == ThemeColor.DYNAMIC) add(ThemeColor.DYNAMIC)
+            add(ThemeColor.PURPLE)
+            add(ThemeColor.BLUE)
+            add(ThemeColor.GREEN)
+            add(ThemeColor.RED)
+            add(ThemeColor.ORANGE)
+        }
+
+    VpnCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.settings_appearance_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.settings_appearance_color),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            options.forEach { color ->
+                ColorSwatch(
+                    color = color,
+                    selected = state.selectedThemeColor == color,
+                    onClick = { onEvent(SettingsEvent.ThemeColorSelected(color)) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColorSwatch(
+    color: ThemeColor,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(color.labelRes())
+    val selectedLabel = stringResource(R.string.settings_color_selected)
+    val borderColor =
+        if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant
+    val borderWidth = if (selected) 2.dp else 1.dp
+
+    Box(
+        modifier =
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .border(borderWidth, borderColor, CircleShape)
+                .clickable(onClick = onClick)
+                .semantics {
+                    contentDescription = if (selected) "$label, $selectedLabel" else label
+                    this.selected = selected
+                },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (color == ThemeColor.DYNAMIC) {
+            DynamicColorSwatch()
+        } else {
+            Surface(
+                color = color.previewColor(),
+                modifier = Modifier.fillMaxSize(),
+                shape = CircleShape,
+            ) {}
+        }
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = if (color == ThemeColor.DYNAMIC) Color.White else color.onPreviewColor(),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DynamicColorSwatch() {
+    // Multicolor circle to represent the system Material You palette.
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        drawCircle(
+            brush =
+                Brush.sweepGradient(
+                    listOf(
+                        Color(0xFF4F8BFF),
+                        Color(0xFF34C759),
+                        Color(0xFFFFCC00),
+                        Color(0xFFFF6B6B),
+                        Color(0xFFB388FF),
+                        Color(0xFF4F8BFF),
+                    ),
+                ),
+        )
+    }
+}
+
+private fun ThemeColor.labelRes(): Int =
+    when (this) {
+        ThemeColor.DYNAMIC -> R.string.settings_color_dynamic
+        ThemeColor.PURPLE -> R.string.settings_color_purple
+        ThemeColor.BLUE -> R.string.settings_color_blue
+        ThemeColor.GREEN -> R.string.settings_color_green
+        ThemeColor.RED -> R.string.settings_color_red
+        ThemeColor.ORANGE -> R.string.settings_color_orange
+    }
+
+private fun ThemeColor.previewColor(): Color =
+    when (this) {
+        ThemeColor.DYNAMIC -> Color.Unspecified
+        ThemeColor.PURPLE -> Color(0xFFD0BCFF)
+        ThemeColor.BLUE -> Color(0xFFB7C4FF)
+        ThemeColor.GREEN -> Color(0xFFA8D5A2)
+        ThemeColor.RED -> Color(0xFFFFB4AB)
+        ThemeColor.ORANGE -> Color(0xFFFFB77F)
+    }
+
+private fun ThemeColor.onPreviewColor(): Color =
+    when (this) {
+        ThemeColor.DYNAMIC -> Color.White
+        ThemeColor.PURPLE -> Color(0xFF381E72)
+        ThemeColor.BLUE -> Color(0xFF1E2D61)
+        ThemeColor.GREEN -> Color(0xFF14380F)
+        ThemeColor.RED -> Color(0xFF561E19)
+        ThemeColor.ORANGE -> Color(0xFF4D2600)
+    }
 
 @Composable
 private fun stackLabel(stack: TunStack): String =

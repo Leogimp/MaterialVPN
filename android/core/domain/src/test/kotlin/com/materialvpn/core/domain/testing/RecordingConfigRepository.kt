@@ -18,10 +18,12 @@ internal class RecordingConfigRepository(
     val manualLinks = mutableListOf<String>()
     val subscriptions = mutableListOf<Pair<String, String>>()
     val deletedProfileIds = mutableListOf<ProfileId>()
+    val deletedGroupIds = mutableListOf<ConfigGroupId>()
     val selectedGroupIds = mutableListOf<ConfigGroupId>()
     val selectedProfileIds = mutableListOf<ProfileId>()
     val latencyBatches = mutableListOf<Map<ProfileId, Int?>>()
     var refreshCalls = 0
+    var deleteGroupResult: Boolean = false
 
     override suspend fun addManualLink(link: String): ConfigMutationResult {
         manualLinks += link
@@ -44,6 +46,11 @@ internal class RecordingConfigRepository(
     override suspend fun deleteProfile(profileId: ProfileId): Boolean {
         deletedProfileIds += profileId
         return false
+    }
+
+    override suspend fun deleteGroup(groupId: ConfigGroupId): Boolean {
+        deletedGroupIds += groupId
+        return deleteGroupResult
     }
 
     override suspend fun selectGroup(groupId: ConfigGroupId) {

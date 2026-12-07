@@ -34,6 +34,7 @@ data class ConfigsUiState(
     val tunnelActive: Boolean = false,
     val message: ScreenMessage? = null,
     val pendingDeleteProfile: StoredProfile? = null,
+    val pendingDeleteGroup: ConfigGroup? = null,
 )
 
 sealed interface ConfigsEvent {
@@ -57,6 +58,14 @@ sealed interface ConfigsEvent {
 
     data object CancelDelete : ConfigsEvent
 
+    data class RequestDeleteGroup(
+        val groupId: ConfigGroupId,
+    ) : ConfigsEvent
+
+    data object ConfirmDeleteGroup : ConfigsEvent
+
+    data object CancelDeleteGroup : ConfigsEvent
+
     data object AddConfig : ConfigsEvent
 
     data object OpenVpnSettings : ConfigsEvent
@@ -78,6 +87,7 @@ data class ScreenMessage(
 
 enum class ScreenMessageKey {
     REFRESH_PARTIAL_FAILURE,
+    REFRESH_FAILED,
     DELETE_REJECTED_TUNNEL_ACTIVE,
     DELETE_FAILED,
     PING_TIMEOUT,
@@ -111,6 +121,7 @@ class ConfigsViewModel(
 
     private var refreshJob: Job? = null
     private var pingJob: Job? = null
+    private var lastRefreshStartMs: Long = 0L
 
     init {
         viewModelScope.launch {
@@ -286,51 +297,135 @@ class ConfigsViewModel(
             ConfigsEvent.CancelDelete -> {
                 _state.value = _state.value.copy(pendingDeleteProfile = null)
             }
+            is ConfigsEvent.RequestDeleteGroup -> {
+                val group = _state.value.groups.firstOrNull { it.id == event.groupId } ?: return
+                if (_state.value.tunnelActive) {
+                    _state.value =
+                        _state.value.copy(
+                            message =
+                                ScreenMessage(
+                                    ScreenMessageKey.DELETE_REJECTED_TUNNEL_ACTIVE,
+                                    ScreenMessageTone.ERROR,
+                                ),
+                        )
+                    return
+                }
+                if (group.profiles.isEmpty()) {
+                    viewModelScope.launch {
+                        val ok = configRepository.deleteGroup(group.id)
+                        if (!ok) {
+                            _state.value =
+                                _state.value.copy(
+                                    message =
+                                        ScreenMessage(
+                                            ScreenMessageKey.DELETE_FAILED,
+                                            ScreenMessageTone.ERROR,
+                                        ),
+                                )
+                        }
+                    }
+                } else {
+                    _state.value = _state.value.copy(pendingDeleteGroup = group)
+                }
+            }
+            ConfigsEvent.ConfirmDeleteGroup -> {
+                val pending = _state.value.pendingDeleteGroup ?: return
+                _state.value = _state.value.copy(pendingDeleteGroup = null)
+                if (_state.value.tunnelActive) {
+                    _state.value =
+                        _state.value.copy(
+                            message =
+                                ScreenMessage(
+                                    ScreenMessageKey.DELETE_REJECTED_TUNNEL_ACTIVE,
+                                    ScreenMessageTone.ERROR,
+                                ),
+                        )
+                    return
+                }
+                viewModelScope.launch {
+                    val ok = configRepository.deleteGroup(pending.id)
+                    if (!ok) {
+                        _state.value =
+                            _state.value.copy(
+                                message =
+                                    ScreenMessage(
+                                        ScreenMessageKey.DELETE_FAILED,
+                                        ScreenMessageTone.ERROR,
+                                    ),
+                            )
+                    }
+                }
+            }
+            ConfigsEvent.CancelDeleteGroup -> {
+                _state.value = _state.value.copy(pendingDeleteGroup = null)
+            }
             ConfigsEvent.AddConfig -> { /* navigation handled by route */ }
             ConfigsEvent.OpenVpnSettings -> Unit
             ConfigsEvent.DismissMessage -> {
                 _state.value = _state.value.copy(message = null)
             }
             ConfigsEvent.RefreshSubscriptions -> {
-                refreshJob?.cancel()
+                val now = System.currentTimeMillis()
+                if (_state.value.isRefreshing) return
+                if (now - lastRefreshStartMs < REFRESH_MIN_INTERVAL_MS) return
+                lastRefreshStartMs = now
+                _state.value = _state.value.copy(isRefreshing = true)
                 refreshJob =
                     viewModelScope.launch {
-                        _state.value = _state.value.copy(isRefreshing = true)
-                        val summary = configRepository.refreshSubscriptions()
-                        val msg =
-                            if (summary.failed > 0) {
-                                ScreenMessage(
-                                    ScreenMessageKey.REFRESH_PARTIAL_FAILURE,
-                                    ScreenMessageTone.ERROR,
-                                    listOf(summary.failed.toString()),
+                        try {
+                            val summary = configRepository.refreshSubscriptions()
+                            val msg =
+                                if (summary.failed > 0) {
+                                    ScreenMessage(
+                                        ScreenMessageKey.REFRESH_PARTIAL_FAILURE,
+                                        ScreenMessageTone.ERROR,
+                                        listOf(summary.failed.toString()),
+                                    )
+                                } else {
+                                    null
+                                }
+                            _state.value = _state.value.copy(isRefreshing = false, message = msg)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            _state.value = _state.value.copy(isRefreshing = false)
+                            throw e
+                        } catch (_: Exception) {
+                            _state.value =
+                                _state.value.copy(
+                                    isRefreshing = false,
+                                    message =
+                                        ScreenMessage(
+                                            ScreenMessageKey.REFRESH_FAILED,
+                                            ScreenMessageTone.ERROR,
+                                        ),
                                 )
-                            } else {
-                                null
-                            }
-                        _state.value = _state.value.copy(isRefreshing = false, message = msg)
+                        }
                     }
             }
             ConfigsEvent.PingSelectedGroup -> {
-                pingJob?.cancel()
+                if (_state.value.isPinging) return
+                val groupId = _state.value.selectedGroupId
+                val profiles =
+                    _state.value.groups
+                        .firstOrNull { it.id == groupId }
+                        ?.profiles ?: emptyList()
+                if (profiles.isEmpty() || resolvedPingUseCase == null) return
+                _state.value =
+                    _state.value.copy(
+                        isPinging = true,
+                        pingingProfileIds = profiles.map { it.id }.toSet(),
+                    )
                 pingJob =
                     viewModelScope.launch {
-                        val groupId = _state.value.selectedGroupId
-                        val profiles =
-                            _state.value.groups
-                                .firstOrNull { it.id == groupId }
-                                ?.profiles ?: emptyList()
-                        if (profiles.isEmpty() || resolvedPingUseCase == null) return@launch
-                        _state.value =
-                            _state.value.copy(
-                                isPinging = true,
-                                pingingProfileIds = profiles.map { it.id }.toSet(),
-                            )
                         try {
                             resolvedPingUseCase.invoke(profiles)
-                        } catch (e: Exception) {
-                            // ignore
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            _state.value = _state.value.copy(isPinging = false, pingingProfileIds = emptySet())
+                            throw e
+                        } catch (_: Exception) {
+                            // ignore ping failures
+                        } finally {
+                            _state.value = _state.value.copy(isPinging = false, pingingProfileIds = emptySet())
                         }
-                        _state.value = _state.value.copy(isPinging = false, pingingProfileIds = emptySet())
                     }
             }
         }
@@ -347,6 +442,8 @@ class ConfigsViewModel(
         pingJob?.cancel()
     }
 }
+
+private const val REFRESH_MIN_INTERVAL_MS = 1_500L
 
 private fun TunnelState.isActiveTunnel(): Boolean =
     this == TunnelState.PREPARING ||

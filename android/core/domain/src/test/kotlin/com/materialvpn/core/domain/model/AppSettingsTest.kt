@@ -11,6 +11,7 @@ class AppSettingsTest {
         val settings = AppSettings()
         assertEquals(1400, settings.mtu)
         assertEquals(TunStack.SYSTEM, settings.tunStack)
+        assertEquals(ThemeColor.PURPLE, settings.themeColor)
         assertTrue(SettingsValidator.validate(settings))
     }
 

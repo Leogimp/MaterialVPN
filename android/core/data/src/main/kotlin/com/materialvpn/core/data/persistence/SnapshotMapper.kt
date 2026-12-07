@@ -32,6 +32,7 @@ fun AppDataSnapshot.toSettings(): AppSettings =
         telemetryEndpoint = settings.telemetryEndpoint,
         telemetryToken = settings.telemetryToken,
         telemetryFingerprint = settings.telemetryFingerprint,
+        themeColor = settings.themeColor.toSnapshotThemeColor(),
     )
 
 fun buildSnapshot(
@@ -52,6 +53,7 @@ fun buildSnapshot(
                 telemetryEndpoint = settings.telemetryEndpoint,
                 telemetryToken = settings.telemetryToken,
                 telemetryFingerprint = settings.telemetryFingerprint,
+                themeColor = settings.themeColor.name,
             ),
     )
 

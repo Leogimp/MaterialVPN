@@ -15,9 +15,13 @@
     <string name="configs_removed">Removed %1$s</string>
     <string name="configs_delete_confirm_title">Delete profile?</string>
     <string name="configs_delete_confirm_body">This profile will be removed.</string>
+    <string name="configs_delete_group">Delete group</string>
+    <string name="configs_delete_group_confirm_title">Delete subscription?</string>
+    <string name="configs_delete_group_confirm_body">All configs from this subscription will be deleted. Are you sure?</string>
     <string name="configs_delete_rejected_tunnel_active">Disconnect before deleting a config.</string>
     <string name="configs_delete_failed">Could not delete the config.</string>
     <string name="configs_refresh_partial_failure">%1$d subscription updates failed.</string>
+    <string name="configs_refresh_failed">Could not update subscriptions.</string>
     <string name="configs_tab_manual">Manual</string>
     <string name="configs_pinging">Pinging configs…</string>
     <string name="configs_latency_timeout">Timeout</string>

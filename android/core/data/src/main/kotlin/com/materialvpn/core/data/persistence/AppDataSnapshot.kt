@@ -81,6 +81,8 @@ data class SnapshotSettings(
     val telemetryToken: String = "",
     /** Anonymous install fingerprint, generated once on first load. */
     val telemetryFingerprint: String = "",
+    /** User-selected accent color; defaults to the original purple brand. */
+    val themeColor: String = "PURPLE",
 )
 
 /**
@@ -102,3 +104,8 @@ fun String.toSnapshotGroupType(): ConfigGroupType =
 
 /** Resolves the [TunStack] stored as a string, defaulting safely. */
 fun String.toSnapshotTunStack(): TunStack = TunStack.entries.firstOrNull { it.name == this } ?: TunStack.SYSTEM
+
+/** Resolves the [ThemeColor] stored as a string, defaulting to the brand purple. */
+fun String.toSnapshotThemeColor(): com.materialvpn.core.domain.model.ThemeColor =
+    com.materialvpn.core.domain.model.ThemeColor.entries.firstOrNull { it.name == this }
+        ?: com.materialvpn.core.domain.model.ThemeColor.PURPLE

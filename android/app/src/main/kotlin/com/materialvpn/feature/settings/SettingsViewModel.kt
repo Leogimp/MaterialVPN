@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.materialvpn.core.domain.model.AppSettings
 import com.materialvpn.core.domain.model.SettingsValidator
+import com.materialvpn.core.domain.model.ThemeColor
 import com.materialvpn.core.domain.repository.DataFailure
 import com.materialvpn.core.domain.repository.SettingsDataState
 import com.materialvpn.core.domain.repository.SettingsRepository
@@ -36,6 +37,7 @@ class SettingsViewModel(
 
     private var saveJob: Job? = null
     private var toggleJob: Job? = null
+    private var themeJob: Job? = null
     private var hasLoaded = false
 
     init {
@@ -52,6 +54,7 @@ class SettingsViewModel(
                                 mtuText = if (hasLoaded) current.mtuText else settings.mtu.toString(),
                                 selectedStack = settings.tunStack,
                                 telemetryEnabled = settings.telemetryEnabled,
+                                selectedThemeColor = settings.themeColor,
                             )
                         }
                         hasLoaded = true
@@ -70,6 +73,7 @@ class SettingsViewModel(
             is SettingsEvent.MtuChanged -> onMtuChanged(event.value)
             is SettingsEvent.StackChanged -> _state.update { it.copy(selectedStack = event.stack) }
             is SettingsEvent.TelemetryToggled -> onTelemetryToggled(event.enabled)
+            is SettingsEvent.ThemeColorSelected -> onThemeColorSelected(event.color)
             SettingsEvent.Save -> save()
             SettingsEvent.DismissMessage -> _state.update { it.copy(message = null) }
         }
@@ -127,6 +131,36 @@ class SettingsViewModel(
             }
     }
 
+    /**
+     * Accent color: saved immediately so the theme reacts app-wide without
+     * requiring the MTU Save button. Persists on top of the repository's
+     * current settings to avoid clobbering an unsaved MTU edit.
+     */
+    private fun onThemeColorSelected(color: ThemeColor) {
+        val previous = _state.value.selectedThemeColor
+        if (previous == color) return
+        _state.update { it.copy(selectedThemeColor = color) }
+        themeJob?.cancel()
+        themeJob =
+            viewModelScope.launch {
+                val current = settingsRepository.state.value
+                val result =
+                    if (current is SettingsDataState.Ready) {
+                        settingsRepository.save(current.settings.copy(themeColor = color))
+                    } else {
+                        SettingsSaveResult.Failure(DataFailure.IO_ERROR)
+                    }
+                if (result is SettingsSaveResult.Failure) {
+                    _state.update {
+                        it.copy(
+                            selectedThemeColor = previous,
+                            message = ScreenMessage(ScreenMessageKey.SAVE_FAILED, ScreenMessageTone.ERROR),
+                        )
+                    }
+                }
+            }
+    }
+
     private fun save() {
         val current = _state.value
         if (current.isSaving) return
@@ -161,7 +195,13 @@ class SettingsViewModel(
                         )
                     } else {
                         // Nothing loaded yet: first ever save, defaults are safe.
-                        settingsRepository.save(AppSettings(mtu = mtu, tunStack = _state.value.selectedStack))
+                        settingsRepository.save(
+                            AppSettings(
+                                mtu = mtu,
+                                tunStack = _state.value.selectedStack,
+                                themeColor = _state.value.selectedThemeColor,
+                            ),
+                        )
                     }
                 _state.update { saved ->
                     saved.copy(
@@ -182,6 +222,7 @@ class SettingsViewModel(
         super.onCleared()
         saveJob?.cancel()
         toggleJob?.cancel()
+        themeJob?.cancel()
     }
 }
 

@@ -1,6 +1,8 @@
 package com.materialvpn.feature.configs
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,13 +20,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.WifiTethering
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -89,6 +93,7 @@ fun ConfigsScreen(
                     groups = state.groups,
                     selectedGroupId = state.selectedGroupId,
                     onSelect = { onEvent(ConfigsEvent.SelectGroup(it)) },
+                    onLongPress = { onEvent(ConfigsEvent.RequestDeleteGroup(it)) },
                     modifier = Modifier.padding(bottom = Dimens.CardGap),
                 )
             } else {
@@ -134,6 +139,25 @@ fun ConfigsScreen(
                 onEvent = onEvent,
             )
         }
+
+        val pendingDeleteGroup = state.pendingDeleteGroup
+        if (pendingDeleteGroup != null) {
+            AlertDialog(
+                onDismissRequest = { onEvent(ConfigsEvent.CancelDeleteGroup) },
+                title = { Text(stringResource(R.string.configs_delete_group_confirm_title)) },
+                text = { Text(stringResource(R.string.configs_delete_group_confirm_body)) },
+                confirmButton = {
+                    TextButton(onClick = { onEvent(ConfigsEvent.ConfirmDeleteGroup) }) {
+                        Text(stringResource(R.string.configs_delete))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { onEvent(ConfigsEvent.CancelDeleteGroup) }) {
+                        Text(stringResource(R.string.configs_cancel))
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -147,6 +171,7 @@ private fun ConfigsTabPills(
     groups: List<ConfigGroup>,
     selectedGroupId: ConfigGroupId?,
     onSelect: (ConfigGroupId) -> Unit,
+    onLongPress: (ConfigGroupId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -172,6 +197,7 @@ private fun ConfigsTabPills(
                     label = group.name,
                     selected = group.id == selectedGroupId,
                     onClick = { onSelect(group.id) },
+                    onLongPress = { onLongPress(group.id) },
                 )
             }
 
@@ -245,13 +271,17 @@ private fun ConfigsTabPills(
 
 /** One radio-style pill inside [ConfigsTabPills]. The label centers whenever
  * the pill is stretched wider than its text, and the 48 dp minimum touch
- * target, selection semantics, and the shared pill rounding are preserved. */
+ * target, selection semantics, and the shared pill rounding are preserved.
+ * Long-press opens a context menu for group actions (delete). */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ConfigsTabPill(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    onLongPress: () -> Unit,
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
     val pillColor = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
     val textColor =
         if (selected) {
@@ -259,26 +289,40 @@ private fun ConfigsTabPill(
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         }
-    Box(
-        modifier =
-            Modifier
-                .clip(RoundedCornerShape(18.dp))
-                .background(pillColor)
-                .selectable(
-                    selected = selected,
-                    role = Role.RadioButton,
-                    onClick = onClick,
-                ).heightIn(min = Dimens.MinTouchTarget),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            color = textColor,
-            style = MaterialTheme.typography.labelMedium,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-        )
+    Box {
+        Box(
+            modifier =
+                Modifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(pillColor)
+                    .combinedClickable(
+                        onClick = onClick,
+                        onLongClick = { menuExpanded = true },
+                        role = Role.RadioButton,
+                    ).heightIn(min = Dimens.MinTouchTarget),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                color = textColor,
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.configs_delete_group)) },
+                onClick = {
+                    menuExpanded = false
+                    onLongPress()
+                },
+            )
+        }
     }
 }
 
@@ -401,6 +445,7 @@ private fun ConfigsActionBar(
                 icon = Icons.Rounded.Refresh,
                 label = stringResource(R.string.configs_update),
                 tonal = true,
+                enabled = !state.isRefreshing,
                 modifier = Modifier.weight(1f),
             )
             ConfigsActionButton(
@@ -408,6 +453,7 @@ private fun ConfigsActionBar(
                 icon = Icons.Rounded.WifiTethering,
                 label = stringResource(R.string.configs_ping),
                 tonal = true,
+                enabled = !state.isPinging,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -426,6 +472,7 @@ private fun ConfigsActionButton(
     label: String,
     modifier: Modifier = Modifier,
     tonal: Boolean = false,
+    enabled: Boolean = true,
 ) {
     val contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
     val content: @Composable RowScope.() -> Unit = {
@@ -440,6 +487,7 @@ private fun ConfigsActionButton(
     if (tonal) {
         FilledTonalButton(
             onClick = onClick,
+            enabled = enabled,
             modifier = modifier.heightIn(min = Dimens.MinTouchTarget),
             contentPadding = contentPadding,
             content = content,
@@ -447,6 +495,7 @@ private fun ConfigsActionButton(
     } else {
         Button(
             onClick = onClick,
+            enabled = enabled,
             modifier = modifier.heightIn(min = Dimens.MinTouchTarget),
             contentPadding = contentPadding,
             content = content,
@@ -515,6 +564,7 @@ private fun messageText(msg: ScreenMessage): String =
                 R.string.configs_refresh_partial_failure,
                 msg.args.firstOrNull() ?: "0",
             )
+        ScreenMessageKey.REFRESH_FAILED -> stringResource(R.string.configs_refresh_failed)
         ScreenMessageKey.DELETE_REJECTED_TUNNEL_ACTIVE -> stringResource(R.string.configs_delete_rejected_tunnel_active)
         ScreenMessageKey.DELETE_FAILED -> stringResource(R.string.configs_delete_failed)
         ScreenMessageKey.PING_TIMEOUT -> stringResource(R.string.configs_latency_timeout)
