@@ -16,6 +16,7 @@
     <string name="configs_delete_confirm_title">Delete profile?</string>
     <string name="configs_delete_confirm_body">This profile will be removed.</string>
     <string name="configs_delete_group">Delete group</string>
+    <string name="configs_group_actions">Choose an action for this subscription.</string>
     <string name="configs_delete_group_confirm_title">Delete subscription?</string>
     <string name="configs_delete_group_confirm_body">All configs from this subscription will be deleted. Are you sure?</string>
     <string name="configs_delete_rejected_tunnel_active">Disconnect before deleting a config.</string>

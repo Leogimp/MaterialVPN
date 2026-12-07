@@ -27,8 +27,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -89,13 +87,38 @@ fun ConfigsScreen(
             // Segmented pill group switcher; while no group exists yet it is
             // replaced by an "Add config" button, mirroring the desktop page.
             if (state.groups.isNotEmpty()) {
+                var contextMenuGroupId by remember { mutableStateOf<ConfigGroupId?>(null) }
+                val contextMenuGroup = state.groups.firstOrNull { it.id == contextMenuGroupId }
                 ConfigsTabPills(
                     groups = state.groups,
                     selectedGroupId = state.selectedGroupId,
                     onSelect = { onEvent(ConfigsEvent.SelectGroup(it)) },
-                    onLongPress = { onEvent(ConfigsEvent.RequestDeleteGroup(it)) },
+                    onLongPress = { contextMenuGroupId = it },
                     modifier = Modifier.padding(bottom = Dimens.CardGap),
                 )
+                if (contextMenuGroup != null) {
+                    AlertDialog(
+                        onDismissRequest = { contextMenuGroupId = null },
+                        title = { Text(contextMenuGroup.name) },
+                        text = { Text(stringResource(R.string.configs_group_actions)) },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    val groupId = contextMenuGroupId
+                                    contextMenuGroupId = null
+                                    if (groupId != null) onEvent(ConfigsEvent.RequestDeleteGroup(groupId))
+                                },
+                            ) {
+                                Text(stringResource(R.string.configs_delete_group))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { contextMenuGroupId = null }) {
+                                Text(stringResource(R.string.configs_cancel))
+                            }
+                        },
+                    )
+                }
             } else {
                 Button(
                     onClick = { onEvent(ConfigsEvent.AddConfig) },
@@ -272,7 +295,7 @@ private fun ConfigsTabPills(
 /** One radio-style pill inside [ConfigsTabPills]. The label centers whenever
  * the pill is stretched wider than its text, and the 48 dp minimum touch
  * target, selection semantics, and the shared pill rounding are preserved.
- * Long-press opens a context menu for group actions (delete). */
+ * Long-press reports the group so the screen can show a context menu. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ConfigsTabPill(
@@ -281,7 +304,6 @@ private fun ConfigsTabPill(
     onClick: () -> Unit,
     onLongPress: () -> Unit,
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
     val pillColor = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
     val textColor =
         if (selected) {
@@ -289,40 +311,26 @@ private fun ConfigsTabPill(
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         }
-    Box {
-        Box(
-            modifier =
-                Modifier
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(pillColor)
-                    .combinedClickable(
-                        onClick = onClick,
-                        onLongClick = { menuExpanded = true },
-                        role = Role.RadioButton,
-                    ).heightIn(min = Dimens.MinTouchTarget),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = label,
-                color = textColor,
-                style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            )
-        }
-        DropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.configs_delete_group)) },
-                onClick = {
-                    menuExpanded = false
-                    onLongPress()
-                },
-            )
-        }
+    Box(
+        modifier =
+            Modifier
+                .clip(RoundedCornerShape(18.dp))
+                .background(pillColor)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongPress,
+                    role = Role.RadioButton,
+                ).heightIn(min = Dimens.MinTouchTarget),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = textColor,
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+        )
     }
 }
 
