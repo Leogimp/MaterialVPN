@@ -169,7 +169,7 @@ class ConfigRepositoryImplTest {
         }
 
     @Test
-    fun addSubscriptionPersistsGroupBeforeAnyRequest() =
+    fun addSubscriptionPersistsGroupAndAutoRefreshes() =
         runWithHarness {
             val result = repository.addSubscription("Sub 1", "https://subs.example.invalid/token?u=demo")
             val groupId = (result as ConfigMutationResult.Success).groupId
@@ -179,8 +179,8 @@ class ConfigRepositoryImplTest {
             assertEquals("Sub 1", group.name)
             assertEquals(groupId, group.id)
             assertEquals(groupId, library.selectedGroupId)
-            assertNull(group.lastRefreshEpochMs)
-            assertEquals(0, source.requestCounts.size)
+            // Auto-refresh runs after add (initial attempt + one retry on network failure).
+            assertEquals(2, source.requestCounts["https://subs.example.invalid/token?u=demo"])
         }
 
     @Test
@@ -293,14 +293,26 @@ class ConfigRepositoryImplTest {
     fun refreshRetriesNetworkFailureOnce() =
         runWithHarness {
             val url = "https://subs.example.invalid/token"
+            source.bodies[url] = oneLinkBody
             repository.addSubscription("Sub", url)
+            // Auto-refresh on add consumed the body successfully.
+            assertEquals(
+                1,
+                readyLibrary()
+                    .groups
+                    .single()
+                    .profiles.size,
+            )
+
+            // Next refresh: fail once with NETWORK, then succeed on retry.
             source.errors[url] = SubscriptionRefreshError.NETWORK
             source.bodies[url] = oneLinkBody
 
             val summary = repository.refreshSubscriptions()
 
             assertEquals(1, summary.succeeded)
-            assertEquals(2, source.requestCounts[url])
+            // 1 (auto-refresh on add) + 1 (failed attempt) + 1 (retry) = 3
+            assertEquals(3, source.requestCounts[url])
             assertEquals(
                 1,
                 readyLibrary()
