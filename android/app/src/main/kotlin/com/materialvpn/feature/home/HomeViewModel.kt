@@ -9,6 +9,7 @@ import com.materialvpn.core.domain.repository.ConfigRepository
 import com.materialvpn.core.domain.repository.SettingsRepository
 import com.materialvpn.core.domain.tunnel.ElapsedTimeClock
 import com.materialvpn.core.domain.tunnel.TunnelController
+import com.materialvpn.core.domain.tunnel.TunnelMode
 import com.materialvpn.core.domain.tunnel.TunnelSession
 import com.materialvpn.core.domain.tunnel.TunnelStartResult
 import com.materialvpn.core.domain.tunnel.TunnelState
