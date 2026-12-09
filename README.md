@@ -7,8 +7,8 @@
 
 **A native VLESS / Shadowsocks client for Windows and Android, built in Material Design 3.**
 
-[![Latest release](https://img.shields.io/github/v/release/Leogimp/MaterialVPN?style=for-the-badge&label=release&color=4F378B)](https://github.com/Leogimp/MaterialVPN/releases/latest)
-<img src="https://img.shields.io/badge/Windows-.NET_8_·_WPF-4F378B?style=for-the-badge&logo=windows&logoColor=EADDFF" alt="Windows"/>
+[![Download](https://img.shields.io/badge/release-DOWNLOAD-4F378B?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI0VBRERGRiIgZD0iTTExIDNoMnY5LjE3bDMuNTktMy41OEwxOCAxMGwtNiA2LTYtNiAxLjQxLTEuNDJMMTEgMTIuMTdWM3pNNSAxOWgxNHYySDV6Ii8%2BPC9zdmc%2B)](https://github.com/Leogimp/MaterialVPN/releases/latest)
+<img src="https://img.shields.io/badge/Windows-.NET_8_·_WPF-4F378B?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI0VBRERGRiIgZD0iTTMgNS41IDEwLjUgNC40djcuMUgzem04LjUtMS4yTDIxIDN2OC41aC05LjV6TTMgMTIuNWg3LjV2Ny4xTDMgMTguNXptOC41IDBIMjFWMjFsLTkuNS0xLjN6Ii8%2BPC9zdmc%2B&logoColor=EADDFF" alt="Windows"/>
 <img src="https://img.shields.io/badge/Android-Kotlin_·_Compose-4F378B?style=for-the-badge&logo=android&logoColor=EADDFF" alt="Android"/>
 
 </div>
