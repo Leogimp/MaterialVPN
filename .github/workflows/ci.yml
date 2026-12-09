@@ -7,9 +7,12 @@ on:
     tags:
       - 'android-v*'
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
+  pull-requests: write
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -300,7 +303,7 @@ jobs:
           fi
 
   release-main:
-    name: Release (main) - bump and tag
+    name: Release (main) - tag and bump
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -310,35 +313,130 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Bump version (+0.0.1)
-        id: bump
+      # main requires pull requests (see the "Protect main" ruleset), so the
+      # version bump is committed to a release branch and offered as a PR. The
+      # tag is cut from that commit, so released artifacts always carry the
+      # bumped version even before the PR is merged.
+      - name: Determine release version
+        id: version
         run: |
-          set -e
+          set -euo pipefail
+          git fetch --tags --force origin >/dev/null
           cur_ver=$(grep 'versionName' android/app/build.gradle.kts | sed -n 's/.*versionName\s*=\s*"\([^"]*\)".*/\1/p')
           cur_code=$(grep 'versionCode' android/app/build.gradle.kts | sed -n 's/.*versionCode\s*=\s*\([0-9][0-9]*\).*/\1/p')
-          IFS='.' read -r major minor patch <<< "$cur_ver"
-          new_patch=$((patch + 1))
-          new_ver="${major}.${minor}.${new_patch}"
-          new_code=$((cur_code + 1))
-          echo "new_ver=$new_ver" >> $GITHUB_OUTPUT
-          echo "new_code=$new_code" >> $GITHUB_OUTPUT
-          sed -i "s/versionName = \"$cur_ver\"/versionName = \"$new_ver\"/" android/app/build.gradle.kts
-          sed -i "s/versionCode = $cur_code/versionCode = $new_code/" android/app/build.gradle.kts
-          sed -i "s/<Version Condition=\"'\$(Version)' == ''\">$cur_ver<\/Version>/<Version Condition=\"'\$(Version)' == ''\">$new_ver<\/Version>/" windows/src/UI/MaterialVpn.csproj
-          echo "Bumped $cur_ver ($cur_code) -> $new_ver ($new_code)"
 
-      - name: Commit and push version bump
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add android/app/build.gradle.kts windows/src/UI/MaterialVpn.csproj
-          git commit -m "chore: bump version to ${{ steps.bump.outputs.new_ver }} [skip ci]"
-          git push
+          # Re-runs of the same push must reuse the existing release instead of
+          # cutting another version: the tag either points at this commit or at
+          # the release-branch commit created from it.
+          existing=$(git tag --points-at HEAD -l 'android-v*' | sort -V | tail -n 1)
+          if [[ -z "$existing" ]]; then
+            while read -r tag; do
+              if [[ "$(git rev-parse "$tag^{commit}^" 2>/dev/null || true)" == "$GITHUB_SHA" ]]; then
+                existing="$tag"
+              fi
+            done < <(git tag -l 'android-v*')
+          fi
+          if [[ -n "$existing" ]]; then
+            echo "Commit $GITHUB_SHA was already released as $existing; rebuilding that tag."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$existing" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
 
-      - name: Create and push tag
+          next_ver=$(python3 - "$cur_ver" <<'PY'
+          import re, subprocess, sys
+          cur = tuple(int(p) for p in sys.argv[1].split(".")[:3])
+          released = []
+          for tag in subprocess.check_output(["git", "tag", "-l", "android-v*"], text=True).split():
+              match = re.fullmatch(r"android-v(\d+)\.(\d+)\.(\d+)", tag)
+              if match:
+                  released.append(tuple(int(x) for x in match.groups()))
+          latest = max(released, default=(0, 0, 0))
+          print(".".join(map(str, max(cur, (latest[0], latest[1], latest[2] + 1)))))
+          PY
+          )
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "cur_ver=$cur_ver" >> "$GITHUB_OUTPUT"
+          echo "cur_code=$cur_code" >> "$GITHUB_OUTPUT"
+          echo "next_ver=$next_ver" >> "$GITHUB_OUTPUT"
+          echo "tag=android-v$next_ver" >> "$GITHUB_OUTPUT"
+          echo "Releasing $cur_ver ($cur_code) -> $next_ver"
+
+      - name: Create and push release tag
+        if: steps.version.outputs.skip != 'true'
+        env:
+          CUR_VER: ${{ steps.version.outputs.cur_ver }}
+          CUR_CODE: ${{ steps.version.outputs.cur_code }}
+          NEXT_VER: ${{ steps.version.outputs.next_ver }}
         run: |
-          git tag "android-v${{ steps.bump.outputs.new_ver }}"
-          git push origin "android-v${{ steps.bump.outputs.new_ver }}"
+          set -euo pipefail
+          if [[ "$NEXT_VER" != "$CUR_VER" ]]; then
+            branch="release/v$NEXT_VER"
+            next_code=$((CUR_CODE + 1))
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git checkout -b "$branch"
+            sed -i "s/versionName = \"$CUR_VER\"/versionName = \"$NEXT_VER\"/" android/app/build.gradle.kts
+            sed -i "s/versionCode = $CUR_CODE/versionCode = $next_code/" android/app/build.gradle.kts
+            sed -i "s/<Version Condition=\"'\$(Version)' == ''\">$CUR_VER<\/Version>/<Version Condition=\"'\$(Version)' == ''\">$NEXT_VER<\/Version>/" windows/src/UI/MaterialVpn.csproj
+            git add android/app/build.gradle.kts windows/src/UI/MaterialVpn.csproj
+            git commit -s -m "chore: bump version to $NEXT_VER [skip ci]"
+            # Force pushes are blocked for workflow tokens; recreate the branch
+            # if an interrupted earlier attempt left it behind.
+            if git ls-remote --heads origin "$branch" | grep -q .; then
+              git push origin --delete "$branch"
+            fi
+            git push origin "$branch"
+          fi
+          git tag "android-v$NEXT_VER"
+          git push origin "android-v$NEXT_VER"
+
+      - name: Open version bump pull request
+        if: steps.version.outputs.skip != 'true' && steps.version.outputs.next_ver != steps.version.outputs.cur_ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEXT_VER: ${{ steps.version.outputs.next_ver }}
+        run: |
+          set -euo pipefail
+          branch="release/v$NEXT_VER"
+          # Keep a single open bump PR, pointing at the newest release, instead
+          # of accumulating one per release.
+          gh pr list --state open --json number,headRefName \
+            --jq '.[] | select(.headRefName | startswith("release/v")) | "\(.number) \(.headRefName)"' |
+          while read -r number old_branch; do
+            [[ -n "${number:-}" ]] || continue
+            [[ "$old_branch" == "$branch" ]] && continue
+            gh pr close "$number" --comment "Superseded by the $NEXT_VER release."
+            git push origin --delete "$old_branch" || true
+          done
+          if gh pr list --state open --head "$branch" --json number --jq '.[0].number' | grep -q .; then
+            echo "A version bump pull request for $NEXT_VER is already open."
+            exit 0
+          fi
+          gh pr create --base main --head "$branch" \
+            --title "chore: bump version to $NEXT_VER [skip ci]" \
+            --body "Automated version bump to match the android-v$NEXT_VER release. The release artifacts were built from the tagged commit; merging this keeps the source version in sync.
+
+          Generated by the release workflow."
+
+      # Push events caused by GITHUB_TOKEN do not start new workflow runs, so a
+      # tag pushed above would never build a release on its own. workflow_dispatch
+      # is exempt from that rule, so ask for the tag build explicitly.
+      - name: Trigger release build for the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if gh workflow run ci.yml --ref "$TAG" --repo "$GITHUB_REPOSITORY"; then
+              exit 0
+            fi
+            echo "Dispatch attempt $attempt failed; retrying in 5s..."
+            sleep 5
+          done
+          echo "::error::Could not dispatch the release build for $TAG"
+          exit 1
 
   release-android:
     name: Release Android (tag)
