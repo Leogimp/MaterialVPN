@@ -82,6 +82,10 @@ android/   Native Kotlin/Compose client and Gradle build
 shared/    Cross-platform fixtures, contracts and documentation
 ```
 
+## Contributing
+
+Contributions are welcome — bug fixes, performance work, UI polish, docs, and translations. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the DCO, review process, testing requirements, and the Contributors section on the Settings page.
+
 ## License
 
 App code is released under the [MIT License](LICENSE). The bundled sing-box core and Android `libbox` are distributed under **GPL-3.0**; see [`android/README.md`](android/README.md) for the corresponding-source notes.
