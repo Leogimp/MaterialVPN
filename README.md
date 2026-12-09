@@ -103,5 +103,3 @@ App code is released under the [MIT License](LICENSE). The bundled sing-box core
 - logs of connection failures **caused by the client itself**, after redaction by the `ProtelemetryFilter`.
 
 **It never sends** your server addresses, UUIDs, passwords, subscription URLs or tokens, imported configs, DNS queries, destinations, browsing history, or any traffic content.
-
-Uploads go to a **self-hosted OpenTelemetry (OTLP/HTTP) collector**, are rate-limited with backoff, and are buffered in memory only. Turning the switch off stops collection and discards unsent data. The Windows client ships the full pipeline today; the Android port exposes the same opt-in setting.
