@@ -153,7 +153,7 @@ jobs:
           keystore="$RUNNER_TEMP/material-vpn-release.jks"
           mkdir -p dist
           for unsigned_apk in android/app/build/outputs/apk/release/*-release-unsigned.apk; do
-            # app-arm64-v8a / app-armeabi-v7a -> MaterialVPN(arm64).apk / MaterialVPN(armeabi).apk
+            # app-arm64-v8a / app-armeabi-v7a -> MaterialVPN-arm64.apk / MaterialVPN-armeabi.apk
             base="$(basename "$unsigned_apk" -release-unsigned.apk)"
             variant="${base#app-}"
             case "$variant" in
@@ -162,8 +162,9 @@ jobs:
               *) echo "::error::Unexpected ABI variant '$variant' (expected arm64-v8a or armeabi-v7a)"; exit 1 ;;
             esac
             aligned_apk="$RUNNER_TEMP/${base}-aligned.apk"
-            # Parentheses are part of the published filename, so this stays quoted.
-            signed_apk="dist/MaterialVPN(${arch}).apk"
+            # GitHub rewrites parentheses in release asset names to periods, so
+            # use hyphens to keep the published names identical to the notes.
+            signed_apk="dist/MaterialVPN-${arch}.apk"
             "$build_tools/zipalign" -f -p 4 "$unsigned_apk" "$aligned_apk"
             "$build_tools/apksigner" sign --ks "$keystore" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --out "$signed_apk" "$aligned_apk"
             "$build_tools/apksigner" verify --print-certs "$signed_apk"
@@ -282,12 +283,12 @@ jobs:
           done
           zip -r checksums.zip *.sha256
           cd ..
-          assets=("dist/MaterialVPN(arm64).apk" "dist/MaterialVPN(armeabi).apk" "dist/MaterialVPN.exe" "dist/checksums.zip")
+          assets=("dist/MaterialVPN-arm64.apk" "dist/MaterialVPN-armeabi.apk" "dist/MaterialVPN.exe" "dist/checksums.zip")
           notes=$(cat <<'EOF'
           Pick the download that matches your device:
 
-          - **MaterialVPN(arm64).apk** — Android, 64-bit ARM. Use this on most phones from the last several years.
-          - **MaterialVPN(armeabi).apk** — Android, 32-bit ARM. Only for older devices.
+          - **MaterialVPN-arm64.apk** — Android, 64-bit ARM. Use this on most phones from the last several years.
+          - **MaterialVPN-armeabi.apk** — Android, 32-bit ARM. Only for older devices.
           - **MaterialVPN.exe** — Windows installer (64-bit). Run it and follow the setup wizard.
           - **checksums.zip** — SHA-256 checksums for the files above, to verify your download.
 
@@ -483,7 +484,7 @@ jobs:
           keystore="$RUNNER_TEMP/material-vpn-release.jks"
           mkdir -p dist
           for unsigned_apk in android/app/build/outputs/apk/release/*-release-unsigned.apk; do
-            # app-arm64-v8a / app-armeabi-v7a -> MaterialVPN(arm64).apk / MaterialVPN(armeabi).apk
+            # app-arm64-v8a / app-armeabi-v7a -> MaterialVPN-arm64.apk / MaterialVPN-armeabi.apk
             base="$(basename "$unsigned_apk" -release-unsigned.apk)"
             variant="${base#app-}"
             case "$variant" in
@@ -492,8 +493,9 @@ jobs:
               *) echo "::error::Unexpected ABI variant '$variant' (expected arm64-v8a or armeabi-v7a)"; exit 1 ;;
             esac
             aligned_apk="$RUNNER_TEMP/${base}-aligned.apk"
-            # Parentheses are part of the published filename, so this stays quoted.
-            signed_apk="dist/MaterialVPN(${arch}).apk"
+            # GitHub rewrites parentheses in release asset names to periods, so
+            # use hyphens to keep the published names identical to the notes.
+            signed_apk="dist/MaterialVPN-${arch}.apk"
             "$build_tools/zipalign" -f -p 4 "$unsigned_apk" "$aligned_apk"
             "$build_tools/apksigner" sign --ks "$keystore" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --out "$signed_apk" "$aligned_apk"
             "$build_tools/apksigner" verify --print-certs "$signed_apk"
@@ -605,12 +607,12 @@ jobs:
           done
           zip -r checksums.zip *.sha256
           cd ..
-          assets=("dist/MaterialVPN(arm64).apk" "dist/MaterialVPN(armeabi).apk" "dist/MaterialVPN.exe" "dist/checksums.zip")
+          assets=("dist/MaterialVPN-arm64.apk" "dist/MaterialVPN-armeabi.apk" "dist/MaterialVPN.exe" "dist/checksums.zip")
           notes=$(cat <<'EOF'
           Pick the download that matches your device:
 
-          - **MaterialVPN(arm64).apk** — Android, 64-bit ARM. Use this on most phones from the last several years.
-          - **MaterialVPN(armeabi).apk** — Android, 32-bit ARM. Only for older devices.
+          - **MaterialVPN-arm64.apk** — Android, 64-bit ARM. Use this on most phones from the last several years.
+          - **MaterialVPN-armeabi.apk** — Android, 32-bit ARM. Only for older devices.
           - **MaterialVPN.exe** — Windows installer (64-bit). Run it and follow the setup wizard.
           - **checksums.zip** — SHA-256 checksums for the files above, to verify your download.
 
