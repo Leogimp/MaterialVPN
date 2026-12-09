@@ -87,10 +87,11 @@ begin
     Result := -1;
 end;
 
-procedure StopRunningProcesses;
+procedure StopRunningProcesses(const IncludeApp: Boolean);
 begin
   // Stop the app and the bundled VPN core if they are running.
-  ExecSilent('taskkill.exe', '/F /T /IM "{#AppExeName}"');
+  if IncludeApp then
+    ExecSilent('taskkill.exe', '/F /T /IM "{#AppExeName}"');
   ExecSilent('taskkill.exe', '/F /T /IM "{#SingBoxExeName}"');
 end;
 
@@ -107,30 +108,38 @@ begin
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  SetupSharesAppName: Boolean;
 begin
   Result := '';
   NeedsRestart := False;
-  StopRunningProcesses;
+
+  // The installer is shipped as MaterialVPN.exe while the app is
+  // MaterialVpn.exe, and taskkill matches image names case-insensitively.
+  // Killing "{#AppExeName}" here therefore also matches Setup's own loader
+  // process (the file the user double-clicked), and /T then takes down the
+  // child Setup process that is running this code: the installer disappears
+  // without any error message and nothing gets installed. When the setup file
+  // and the app share a name, leave the app to RestartManager
+  // (CloseApplications=yes) instead, which matches by file path.
+  SetupSharesAppName :=
+    CompareText(ExtractFileName(ExpandConstant('{srcexe}')), '{#AppExeName}') = 0;
+  StopRunningProcesses(not SetupSharesAppName);
 end;
 
 function InitializeUninstall(): Boolean;
 begin
   Result := True;
-  StopRunningProcesses;
+  // The uninstaller runs as unins000.exe, so matching the installed binaries by
+  // name here cannot match the uninstaller itself.
+  StopRunningProcesses(True);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
-    StopRunningProcesses;
+    StopRunningProcesses(True);
     RemoveFirewallRules;
-  end;
-
-  if CurUninstallStep = usPostUninstall then
-  begin
-    // Remove leftover install files; keep %AppData% user data by default.
-    if DirExists(ExpandConstant('{app}')) then
-      DelTree(ExpandConstant('{app}'), True, True, True);
   end;
 end;

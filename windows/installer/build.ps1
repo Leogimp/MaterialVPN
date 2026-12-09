@@ -42,4 +42,4 @@ Write-Host "Building installer..."
 & $iscc "/DAppVersion=$Version" "/DAppVersionInfo=$versionInfo" "/DSourceDir=$publishDir" "/DOutputDir=$distDir" "/DRepoRoot=$repoRoot" $iss
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
-Write-Host "Done. Installer: $(Join-Path $distDir "material-vpn-setup-$Version-$Runtime.exe")"
+Write-Host "Done. Installer: $(Join-Path $distDir "MaterialVPN.exe")"

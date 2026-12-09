@@ -211,6 +211,31 @@ jobs:
           & $iscc "/DAppVersion=$version" "/DAppVersionInfo=$versionInfo" "/DSourceDir=$PWD\publish" "/DOutputDir=$PWD\dist" "/DRepoRoot=$PWD" "windows\installer\MaterialVpn.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
+      - name: Smoke-test installer
+        shell: pwsh
+        run: |
+          # The shipped setup file is named MaterialVPN.exe; make sure it really
+          # installs and uninstalls instead of terminating itself at start-up.
+          $dir = Join-Path $env:RUNNER_TEMP 'materialvpn-smoke'
+          $log = Join-Path $env:RUNNER_TEMP 'materialvpn-smoke.log'
+          Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+          $setup = Join-Path $PWD 'dist\MaterialVPN.exe'
+          $install = Start-Process -FilePath $setup -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir", "/LOG=$log"
+          if ($install.ExitCode -ne 0) {
+            Get-Content $log -ErrorAction SilentlyContinue | Out-Host
+            throw "Installer exited with code $($install.ExitCode)"
+          }
+          $app = Join-Path $dir 'MaterialVpn.exe'
+          if (-not (Test-Path $app)) {
+            Get-Content $log -ErrorAction SilentlyContinue | Out-Host
+            throw "Installer returned success but did not install $app"
+          }
+          $uninstall = Start-Process -FilePath (Join-Path $dir 'unins000.exe') -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          if ($uninstall.ExitCode -ne 0) { throw "Uninstaller exited with code $($uninstall.ExitCode)" }
+          # Inno's uninstaller removes itself through a short-lived helper process.
+          for ($i = 0; $i -lt 30 -and (Test-Path $dir); $i++) { Start-Sleep -Seconds 1 }
+          if (Test-Path $dir) { throw "Uninstaller left $dir behind" }
+
       - name: Upload prerelease windows
         uses: actions/upload-artifact@v7
         with:
@@ -420,6 +445,31 @@ jobs:
           if (-not $iscc -or -not (Test-Path $iscc)) { throw 'Inno Setup compiler not found' }
           & $iscc "/DAppVersion=$version" "/DAppVersionInfo=$versionInfo" "/DSourceDir=$PWD\publish" "/DOutputDir=$PWD\dist" "/DRepoRoot=$PWD" "windows\installer\MaterialVpn.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+
+      - name: Smoke-test installer
+        shell: pwsh
+        run: |
+          # The shipped setup file is named MaterialVPN.exe; make sure it really
+          # installs and uninstalls instead of terminating itself at start-up.
+          $dir = Join-Path $env:RUNNER_TEMP 'materialvpn-smoke'
+          $log = Join-Path $env:RUNNER_TEMP 'materialvpn-smoke.log'
+          Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+          $setup = Join-Path $PWD 'dist\MaterialVPN.exe'
+          $install = Start-Process -FilePath $setup -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir", "/LOG=$log"
+          if ($install.ExitCode -ne 0) {
+            Get-Content $log -ErrorAction SilentlyContinue | Out-Host
+            throw "Installer exited with code $($install.ExitCode)"
+          }
+          $app = Join-Path $dir 'MaterialVpn.exe'
+          if (-not (Test-Path $app)) {
+            Get-Content $log -ErrorAction SilentlyContinue | Out-Host
+            throw "Installer returned success but did not install $app"
+          }
+          $uninstall = Start-Process -FilePath (Join-Path $dir 'unins000.exe') -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          if ($uninstall.ExitCode -ne 0) { throw "Uninstaller exited with code $($uninstall.ExitCode)" }
+          # Inno's uninstaller removes itself through a short-lived helper process.
+          for ($i = 0; $i -lt 30 -and (Test-Path $dir); $i++) { Start-Sleep -Seconds 1 }
+          if (Test-Path $dir) { throw "Uninstaller left $dir behind" }
 
       - name: Upload release windows
         uses: actions/upload-artifact@v7
