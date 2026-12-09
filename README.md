@@ -1,13 +1,11 @@
 <div align="center">
 
 <img src="branding/virtual-shield-icon.svg" height="28" alt="Material VPN logo"/>
-<img src="https://img.shields.io/badge/Material_VPN-D0BCFF?style=for-the-badge&labelColor=D0BCFF&logo=dotnet&logoColor=381E72" alt="Material VPN"/>
+<img src="https://img.shields.io/badge/Material_VPN-D0BCFF?style=for-the-badge&labelColor=D0BCFF&l" alt="Material VPN"/>
 
 ### Fast, private, and genuinely nice to use
 
 **A native VLESS / Shadowsocks client for Windows and Android, built in Material Design 3.**
-
-*Dark purple · expressive morphing orb · zero client-side overhead*
 
 [![Latest release](https://img.shields.io/github/v/release/Leogimp/MaterialVPN?style=for-the-badge&label=release&color=4F378B)](https://github.com/Leogimp/MaterialVPN/releases/latest)
 <img src="https://img.shields.io/badge/Windows-.NET_8_·_WPF-4F378B?style=for-the-badge&logo=windows&logoColor=EADDFF" alt="Windows"/>
