@@ -10,7 +10,6 @@
 [![Latest release](https://img.shields.io/github/v/release/Leogimp/MaterialVPN?style=for-the-badge&label=release&color=4F378B)](https://github.com/Leogimp/MaterialVPN/releases/latest)
 <img src="https://img.shields.io/badge/Windows-.NET_8_·_WPF-4F378B?style=for-the-badge&logo=windows&logoColor=EADDFF" alt="Windows"/>
 <img src="https://img.shields.io/badge/Android-Kotlin_·_Compose-4F378B?style=for-the-badge&logo=android&logoColor=EADDFF" alt="Android"/>
-<img src="https://img.shields.io/badge/sing_box-core-2B2930?style=for-the-badge&logoColor=CAC4D0" alt="sing-box"/>
 
 </div>
 
