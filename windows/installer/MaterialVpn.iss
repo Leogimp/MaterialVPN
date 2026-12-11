@@ -69,7 +69,16 @@ Name: "{group}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
+; runascurrentuser is required here: app.manifest requests requireAdministrator,
+; so MaterialVpn.exe can only be started by an elevated token. A postinstall
+; entry runs as the original (pre-UAC, unelevated) user by default, and Inno
+; starts it with CreateProcess, which fails with "Unable to execute file ...
+; CreateProcess failed; code 740. The requested operation requires elevation"
+; when the caller is unelevated. Inheriting Setup's own (already elevated,
+; PrivilegesRequired=admin) token avoids that failure and the second UAC
+; prompt that shellexec would trigger. Setup's /LOG then shows
+; "Run as: Current user" instead of "Run as: Original user".
+Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent runascurrentuser
 
 [InstallDelete]
 ; Clean up stale files from previous installs (safe because we own this directory)

@@ -220,6 +220,18 @@ jobs:
         run: |
           # The shipped setup file is named MaterialVPN.exe; make sure it really
           # installs and uninstalls instead of terminating itself at start-up.
+          # The postinstall launch is skipped in silent mode (skipifsilent), so
+          # the smoke test below cannot exercise it. Guard the pairing that
+          # makes it work on real Windows: the app manifest requires
+          # Administrator, so the [Run] entry must inherit Setup's elevated
+          # token (runascurrentuser). Without it Inno starts the app as the
+          # original unelevated user via CreateProcess and fails with
+          # "code 740: The requested operation requires elevation".
+          $iss = Get-Content (Join-Path $PWD 'windows\installer\MaterialVpn.iss') -Raw
+          $manifest = Get-Content (Join-Path $PWD 'windows\src\UI\app.manifest') -Raw
+          if ($manifest -match 'requireAdministrator' -and $iss -notmatch 'Flags:[^\r\n]*runascurrentuser') {
+            throw "[Run] entry must specify runascurrentuser: app.manifest requires Administrator, otherwise the postinstall launch fails with CreateProcess code 740"
+          }
           $dir = Join-Path $env:RUNNER_TEMP 'materialvpn-smoke'
           $log = Join-Path $env:RUNNER_TEMP 'materialvpn-smoke.log'
           Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
@@ -555,6 +567,18 @@ jobs:
         run: |
           # The shipped setup file is named MaterialVPN.exe; make sure it really
           # installs and uninstalls instead of terminating itself at start-up.
+          # The postinstall launch is skipped in silent mode (skipifsilent), so
+          # the smoke test below cannot exercise it. Guard the pairing that
+          # makes it work on real Windows: the app manifest requires
+          # Administrator, so the [Run] entry must inherit Setup's elevated
+          # token (runascurrentuser). Without it Inno starts the app as the
+          # original unelevated user via CreateProcess and fails with
+          # "code 740: The requested operation requires elevation".
+          $iss = Get-Content (Join-Path $PWD 'windows\installer\MaterialVpn.iss') -Raw
+          $manifest = Get-Content (Join-Path $PWD 'windows\src\UI\app.manifest') -Raw
+          if ($manifest -match 'requireAdministrator' -and $iss -notmatch 'Flags:[^\r\n]*runascurrentuser') {
+            throw "[Run] entry must specify runascurrentuser: app.manifest requires Administrator, otherwise the postinstall launch fails with CreateProcess code 740"
+          }
           $dir = Join-Path $env:RUNNER_TEMP 'materialvpn-smoke'
           $log = Join-Path $env:RUNNER_TEMP 'materialvpn-smoke.log'
           Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
