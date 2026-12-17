@@ -32,6 +32,11 @@ private const val QR_RESULT_KEY = "qr_scanner_result"
 
 private const val EMPTY_QR_RESULT = ""
 
+/** Saved-state key used to hand a `materialvpn://add-sub` link to Add Config. */
+private const val DEEP_LINK_KEY = "deep_link_sub_url"
+
+private const val EMPTY_DEEP_LINK = ""
+
 /**
  * Hosts every destination: the four top-level screens and the two modal
  * full-screen routes. Top-level entries preserve their own state; modals hide
@@ -121,6 +126,17 @@ private fun AddConfigDestination(
     val viewModel: AddConfigViewModel = viewModel(factory = appGraph.addConfigViewModelFactory)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val qrResult = entry.savedStateHandle.getStateFlow(QR_RESULT_KEY, EMPTY_QR_RESULT)
+    val deepLinkUrl = entry.savedStateHandle.getStateFlow(DEEP_LINK_KEY, EMPTY_DEEP_LINK)
+
+    LaunchedEffect(deepLinkUrl) {
+        deepLinkUrl.collect { value ->
+            if (value.isNotEmpty()) {
+                // Consume immediately so a recreated entry cannot replay the link.
+                entry.savedStateHandle[DEEP_LINK_KEY] = EMPTY_DEEP_LINK
+                viewModel.onDeepLinkImported(value)
+            }
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->

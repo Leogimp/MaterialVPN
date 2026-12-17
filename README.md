@@ -30,7 +30,7 @@
 - **0 client-side speed loss** — the app hands traffic to the bundled native **sing-box** core and gets out of the way. No app-level relay, no extra proxy hop, no added overhead beyond the protocol itself.
 - **Material Design 3 done properly** — expressive dark-purple UI, a morphing orb that changes shape on every connect, and Material You dynamic color on Android 12+.
 - **VLESS + Shadowsocks** — `vless://` with TLS/Reality and WS / gRPC / HTTP / H2 / HTTPUpgrade / XHTTP transports, plus `ss://` (SIP002 and legacy) including ShadowTLS.
-- **Import from anywhere** — paste a link, add a subscription URL, scan a QR code (screen capture on Windows, camera on Android), or load a file.
+- **Import from anywhere** — paste a link, add a subscription URL, scan a QR code (screen capture on Windows, camera on Android), or load a file. Other apps and web pages can hand over a subscription directly with `materialvpn://add-sub?url=<link>&name=<title>`.
 - **Multiple subscriptions** — grouped into tabs, refreshed in one tap, deduplicated automatically.
 - **Live statistics** — real-time download/upload speed, totals, session duration, and per-config latency from the sing-box Clash API.
 - **Tray-resident on Windows** — closing the window keeps the tunnel alive, with a state-colored tray icon; launching the app twice focuses the existing window.
