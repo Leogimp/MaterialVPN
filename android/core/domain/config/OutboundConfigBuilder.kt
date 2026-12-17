@@ -145,6 +145,7 @@ object OutboundConfigBuilder {
             put("type", "xhttp")
             put("path", profile.path.ifEmpty { "/" })
             put("host", profile.transportHost)
+            if (profile.mode.isNotEmpty()) put("mode", profile.mode)
         }
     }
 }
