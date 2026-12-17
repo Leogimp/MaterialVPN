@@ -191,8 +191,9 @@ public static class SingBoxConfigBuilder
             case VlessTransport.HttpUpgrade:
                 return new Dictionary<string, object?> { ["type"] = "httpupgrade", ["path"] = string.IsNullOrEmpty(p.Path) ? "/" : p.Path, ["host"] = p.TransportHost };
             case VlessTransport.Xhttp:
-                return new Dictionary<string, object?> { ["type"] = "xhttp", ["path"] = string.IsNullOrEmpty(p.Path) ? "/" : p.Path, ["host"] = p.TransportHost };
-            default: return null;
+                var xhttp = new Dictionary<string, object?> { ["type"] = "xhttp", ["path"] = string.IsNullOrEmpty(p.Path) ? "/" : p.Path, ["host"] = p.TransportHost };
+                if (!string.IsNullOrEmpty(p.Mode)) xhttp["mode"] = p.Mode;
+                return xhttp;            default: return null;
         }
     }
 
