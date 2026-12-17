@@ -43,15 +43,15 @@ public static class DeepLink
         if (!string.Equals(uri.Host, Host, StringComparison.OrdinalIgnoreCase)) return false;
 
         var url = GetQueryValue(uri.Query, "url");
-        if (!(url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-              url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
-        {
-            return false;
-        }
+        if (!IsHttpUrl(url)) return false;
 
         subUrl = url;
         return true;
     }
+
+    private static bool IsHttpUrl(string value) =>
+        value.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+        value.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Extracts a decoded query value from a raw query string ("?a=1&b=2").</summary>
     private static string GetQueryValue(string query, string key)
@@ -102,7 +102,11 @@ public static class DeepLink
             return false;
         }
 
-        return TryParse(text, out subUrl);
+        // The handoff file stores the subscription URL itself (not the
+        // materialvpn:// wrapper that carried it between processes).
+        if (!IsHttpUrl(text)) return false;
+        subUrl = text;
+        return true;
     }
 
     /// <summary>Removes a stale handoff file (best-effort).</summary>
