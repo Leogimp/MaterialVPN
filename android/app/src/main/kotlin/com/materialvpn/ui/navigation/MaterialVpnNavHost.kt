@@ -48,6 +48,20 @@ fun MaterialVpnNavHost(
     appGraph: AppGraph,
     modifier: Modifier = Modifier,
 ) {
+    // A subscription page (or any app) can offer `materialvpn://add-sub` links;
+    // consume the newest one and open Add Config with the URL prefilled.
+    val pendingDeepLink by
+        appGraph.container.deepLinkState.pending
+            .collectAsStateWithLifecycle()
+    LaunchedEffect(pendingDeepLink) {
+        val link = pendingDeepLink ?: return@LaunchedEffect
+        appGraph.container.deepLinkState.consume()
+        navController.navigate(ModalDestination.ADD_CONFIG.route) { launchSingleTop = true }
+        navController
+            .getBackStackEntry(ModalDestination.ADD_CONFIG.route)
+            .savedStateHandle[DEEP_LINK_KEY] = link.url
+    }
+
     NavHost(
         navController = navController,
         startDestination = TopLevelDestination.HOME.route,
