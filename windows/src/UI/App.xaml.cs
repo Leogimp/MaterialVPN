@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using VpnCore;
 
 namespace MaterialVpn;
 
@@ -12,9 +13,21 @@ public partial class App : Application
 
     private static Mutex? _instanceMutex;
     private static EventWaitHandle? _activateEvent;
+    private static string? _pendingDeepLink;
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // materialvpn://add-sub?url=... links arrive as command-line arguments.
+        var deepLinkUrl = "";
+        foreach (var arg in e.Args)
+        {
+            if (DeepLink.TryParse(arg, out var parsed))
+            {
+                deepLinkUrl = parsed;
+                break;
+            }
+        }
+
         bool createdNew;
         try
         {
@@ -28,6 +41,9 @@ public partial class App : Application
 
         if (!createdNew)
         {
+            // Forward the link through the handoff file so the running
+            // instance can open its Add dialog with the URL prefilled.
+            if (deepLinkUrl.Length > 0) DeepLink.WriteHandoff(deepLinkUrl);
             SignalExistingInstance();
             // Release the handle we got; we don't own the single-instance lock.
             _instanceMutex?.Dispose();
@@ -38,7 +54,13 @@ public partial class App : Application
 
         _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName);
         StartActivationListener();
+        if (deepLinkUrl.Length > 0) _pendingDeepLink = deepLinkUrl;
+        // Repair the materialvpn:// protocol registration for portable installs;
+        // installed setups already get it (and its uninstall cleanup) via the
+        // installer's [Registry] section.
+        DeepLink.EnsureProtocolRegistered();
         base.OnStartup(e);
+        ForwardPendingDeepLink();
     }
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
@@ -104,11 +126,41 @@ public partial class App : Application
         {
             // Best-effort activation.
         }
+
+        // A second instance may have handed over a materialvpn:// link
+        // just before signaling; consume it after the window is visible.
+        if (DeepLink.TryReadHandoff(out var handedUrl))
+        {
+            ForwardDeepLink(handedUrl);
+        }
+    }
+
+    /// <summary>Hands a cold-start deep link to the main window once it exists.</summary>
+    private void ForwardPendingDeepLink()
+    {
+        if (_pendingDeepLink is not { Length: > 0 } url) return;
+        _pendingDeepLink = null;
+        ForwardDeepLink(url);
+    }
+
+    /// <summary>Opens the Add dialog with a subscription URL from a deep link.</summary>
+    private void ForwardDeepLink(string subUrl)
+    {
+        try
+        {
+            if (MainWindow is MainWindow mw)
+            {
+                mw.ViewModel.OpenAddWithSubscription(subUrl);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppPaths.Log("DeepLink forward error: " + ex);
+        }
     }
 
     private static void SignalExistingInstance()
-    {
-        // The first instance creates the mutex before the activation event, so
+    {        // The first instance creates the mutex before the activation event, so
         // retry briefly to cover the startup window between those two steps.
         for (int i = 0; i < 20; i++)
         {

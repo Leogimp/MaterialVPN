@@ -342,6 +342,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Opens the Add dialog with a subscription URL prefilled, used by the
+    /// materialvpn://add-sub deep link (subscription page Add button, second
+    /// instance handoff). The user confirms with the existing Add flow.
+    /// </summary>
+    public void OpenAddWithSubscription(string subUrl)
+    {
+        var url = subUrl?.Trim() ?? "";
+        if (url.Length == 0) return;
+        AddInput = url;
+        IsAddOpen = true;
+    }
+
     /// <summary>Hint / error line under the input box of the add panel.</summary>
     public string AddMessage
     {

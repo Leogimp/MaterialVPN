@@ -90,6 +90,9 @@ class AppContainer(
     /** Shared system VPN consent dialog coordinator for every connect path. */
     val vpnConsentFlow = VpnConsentFlow(alwaysOnVpnAppProvider = alwaysOnVpnAppReader::read)
 
+    /** Pending `materialvpn://add-sub` link from the subscription page (or any app). */
+    val deepLinkState = DeepLinkState()
+
     /**
      * Opt-in beta telemetry ("Protelemetry"). Failure details come from the
      * controller's lastFailure StateFlow (never the shared events channel,

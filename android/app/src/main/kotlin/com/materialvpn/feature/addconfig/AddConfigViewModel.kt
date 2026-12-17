@@ -127,6 +127,17 @@ class AddConfigViewModel(
         savedStateHandle[DRAFT_KEY] = value
     }
 
+    /** Prefills the input from a `materialvpn://add-sub` deep link (no toast). */
+    fun onDeepLinkImported(url: String) {
+        _state.update { current ->
+            current.copy(
+                input = url,
+                canAdd = url.isNotBlank() && !current.isAdding,
+            )
+        }
+        savedStateHandle[DRAFT_KEY] = url
+    }
+
     private fun onInputChanged(value: String) {
         savedStateHandle[DRAFT_KEY] = value
         _state.update { current ->

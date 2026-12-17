@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -39,6 +40,18 @@ fun MaterialVpnApp(
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
+    val pendingDeepLink by appGraph.container.deepLinkState.pending.collectAsStateWithLifecycle()
+
+    // A subscription page (or any app) can offer `materialvpn://add-sub` links;
+    // consume the newest one and open Add Config with the URL prefilled.
+    LaunchedEffect(pendingDeepLink) {
+        val link = pendingDeepLink ?: return@LaunchedEffect
+        appGraph.container.deepLinkState.consume()
+        navController.navigate(ModalDestination.ADD_CONFIG.route) { launchSingleTop = true }
+        navController
+            .getBackStackEntry(ModalDestination.ADD_CONFIG.route)
+            .savedStateHandle[DEEP_LINK_KEY] = link.url
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val isModal = ModalDestination.entries.any { it.route == currentRoute }
