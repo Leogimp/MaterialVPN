@@ -108,6 +108,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private VlessProfile? _pendingConnectProfile;
     private CancellationTokenSource? _probeCts;
     private bool _suppressNextProbe;
+    private int _updateInFlight;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -134,7 +135,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         AddCommand = new RelayCommand(_ => OnAdd());
         ConfirmAddCommand = new RelayCommand(_ => ConfirmAdd(), _ => !string.IsNullOrWhiteSpace(AddInput));
         CloseAddCommand = new RelayCommand(_ => CloseAdd());
-        UpdateCommand = new RelayCommand(async _ => await UpdateAsync());
+        UpdateCommand = new RelayCommand(async _ => await UpdateAsync(),
+            _ => Volatile.Read(ref _updateInFlight) == 0);
         PingCommand = new RelayCommand(_ => Ping());
         SaveSettingsCommand = new RelayCommand(_ => SaveSettings());
         DeleteNodeCommand = new RelayCommand(o => OnDeleteNode(o as VlessProfile));
@@ -893,9 +895,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         try
         {
             Status = "Updating subscription...";
-            await _subs.RefreshAsync(sub);
+            var updated = await _subs.RefreshAsync(sub);
             LoadProfiles();
-            Status = "Subscription updated";
+            Status = updated ? "Subscription updated" : "Subscription added (update failed)";
         }
         catch (Exception ex)
         {
@@ -924,10 +926,33 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private async Task UpdateAsync()
     {
-        Status = "Updating subscriptions...";
-        await _subs.RefreshAllAsync();
-        LoadProfiles();
-        Status = "Subscriptions updated";
+        if (Interlocked.Exchange(ref _updateInFlight, 1) != 0) return;
+        CommandManager.InvalidateRequerySuggested();
+        try
+        {
+            Status = "Updating subscriptions...";
+            var summary = await _subs.RefreshAllAsync();
+            LoadProfiles();
+            Status = summary switch
+            {
+                { Total: 0 } => "No subscriptions to update",
+                { Failed: 0 } => "Subscriptions updated",
+                { Succeeded: 0 } => "Subscription update failed",
+                _ => $"{summary.Succeeded} subscription(s) updated, {summary.Failed} failed",
+            };
+        }
+        catch (Exception ex)
+        {
+            // UpdateCommand is an async void command handler: an exception here
+            // would otherwise escape the dispatcher and crash the whole app.
+            VpnCore.AppPaths.Log("UpdateAsync error: " + ex);
+            Status = "Subscription update failed";
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _updateInFlight, 0);
+            CommandManager.InvalidateRequerySuggested();
+        }
     }
 
     private void Ping()

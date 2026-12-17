@@ -252,17 +252,22 @@
                             <ItemsControl ItemsSource="{Binding Tabs}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal"/>
+                                        <!--  pills size themselves by name, share the full bar
+                                              proportionally, and scroll once they no longer fit  -->
+                                        <local:SubscriptionBarPanel Spacing="4"
+                                                                   ViewportWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"/>
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <RadioButton Content="{Binding Name}"
-                                                     GroupName="NodeTabs"
+                                        <RadioButton GroupName="NodeTabs"
                                                      Style="{StaticResource SegmentedItemStyle}"
                                                      IsChecked="{Binding IsSelected, Mode=OneWay}"
                                                      Checked="Group_Checked"
-                                                     Margin="0,0,4,0"/>
+                                                     ToolTip="{Binding Name}">
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                                       TextWrapping="NoWrap"/>
+                                        </RadioButton>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

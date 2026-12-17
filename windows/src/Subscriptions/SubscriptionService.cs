@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace VpnSubscriptions;
@@ -13,6 +14,9 @@ public sealed class VlessProfileDto
 {
     // reuse VpnCore.VlessProfile via project ref; store as serialized? We'll store links? 
 }
+
+/// <summary>Outcome of refreshing every remote subscription in one pass.</summary>
+public readonly record struct RefreshSummary(int Total, int Succeeded, int Failed);
 
 public sealed class Subscription
 {
@@ -93,13 +97,31 @@ public sealed class SubscriptionService : IDisposable
         }
     }
 
-    public async Task RefreshAllAsync()
+    public async Task<RefreshSummary> RefreshAllAsync()
     {
-        var subs = _subs.ToList();
-        await Parallel.ForEachAsync(subs, new ParallelOptions { MaxDegreeOfParallelism = 4 }, async (s, _) =>
+        var remote = _subs.Where(s => !s.IsLocal).ToList();
+        if (remote.Count == 0)
+            return new RefreshSummary(Total: 0, Succeeded: 0, Failed: 0);
+
+        int succeeded = 0;
+        int failed = 0;
+        await Parallel.ForEachAsync(remote, new ParallelOptions { MaxDegreeOfParallelism = 4 }, async (s, _) =>
         {
-            await RefreshAsync(s).ConfigureAwait(false);
+            // A refresh failure must never escape: the UI would otherwise treat
+            // it as an unhandled async-void exception and terminate the app.
+            try
+            {
+                if (await RefreshAsync(s).ConfigureAwait(false))
+                    Interlocked.Increment(ref succeeded);
+                else
+                    Interlocked.Increment(ref failed);
+            }
+            catch
+            {
+                Interlocked.Increment(ref failed);
+            }
         });
+        return new RefreshSummary(remote.Count, succeeded, failed);
     }
 
     public void AddLocalLink(string link)
