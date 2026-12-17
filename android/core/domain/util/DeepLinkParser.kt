@@ -20,7 +20,11 @@ object DeepLinkParser {
         val withoutScheme = raw.removePrefix("$SCHEME://")
         if (withoutScheme == raw) return null
 
-        val authority = withoutScheme.substringBefore('/', missingDelimiterValue = "")
+        // Authority runs to the first '/', but `materialvpn://add-sub?...`
+        // carries no path at all, so cut at the query first.
+        val authority = withoutScheme
+            .substringBefore('?')
+            .substringBefore('/')
         val query = withoutScheme.substringAfter('?', missingDelimiterValue = "")
         if (!authority.equals(HOST, ignoreCase = true) || query.isEmpty()) return null
 
