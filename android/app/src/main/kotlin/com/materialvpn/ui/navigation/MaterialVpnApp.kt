@@ -40,7 +40,8 @@ fun MaterialVpnApp(
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
-    val pendingDeepLink by appGraph.container.deepLinkState.pending.collectAsStateWithLifecycle()
+    val pendingDeepLink by appGraph.container.deepLinkState.pending
+        .collectAsStateWithLifecycle()
 
     // A subscription page (or any app) can offer `materialvpn://add-sub` links;
     // consume the newest one and open Add Config with the URL prefilled.

@@ -17,6 +17,12 @@
     <Resource Include="App.ico" />
   </ItemGroup>
   <ItemGroup>
+    <!-- materialvpn:// protocol registration (DeepLink.EnsureProtocolRegistered).
+         Registry lives in this package on .NET 8; the Windows Desktop targeting
+         pack no longer ships it by default. -->
+    <PackageReference Include="Microsoft.Win32.Registry" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Core\VpnCore.csproj" />
     <ProjectReference Include="..\Subscriptions\VpnSubscriptions.csproj" />
     <ProjectReference Include="..\Qr\VpnQr.csproj" />
