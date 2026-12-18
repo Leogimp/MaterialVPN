@@ -51,12 +51,8 @@ object AndroidTunConfigBuilder {
             add("172.19.0.1/30")
             if (includeIPv6) add("fd00::1/126")
         }
-        // Mirrors the official sing-box Android client defaults: sniffing
-        // recovers the real destination domain so the QUIC reject rule can
-        // match, and proxied connections carry the hostname (server-side CDN
-        // resolution) instead of an underlay-resolved IP.
-        put("sniff", true)
-        put("sniff_override_destination", true)
+        // Sniffing and destination override are configured as route rule
+        // actions: the legacy inbound fields were removed in sing-box 1.13.
         normalizeLegacyStack(legacyStack)?.let { put("stack", it) }
         // Improves UDP mapping stability (QUIC/games) with no TCP throughput cost.
         put("endpoint_independent_nat", true)
@@ -111,7 +107,17 @@ object AndroidTunConfigBuilder {
 
     fun buildRoute(profile: VlessProfile): JsonObject = buildJsonObject {
         putJsonArray("rules") {
-            // First rule: force YouTube's QUIC traffic onto the proxied TCP
+            // Sniffing recovers the real destination domain so the QUIC reject
+            // rule can match and proxied connections carry the hostname
+            // (server-side CDN resolution) instead of an underlay-resolved IP.
+            // Replaces the legacy tun inbound sniff fields removed in 1.13.
+            add(
+                buildJsonObject {
+                    put("inbound", TUN_TAG)
+                    put("action", "sniff")
+                },
+            )
+            // Force YouTube's QUIC traffic onto the proxied TCP
             // path (see [quicRejectDomains]). Uses the reject rule action —
             // the legacy block outbound was removed in sing-box 1.13.
             add(
