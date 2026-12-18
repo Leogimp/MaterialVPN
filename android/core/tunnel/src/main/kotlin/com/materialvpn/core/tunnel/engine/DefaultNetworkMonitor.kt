@@ -177,7 +177,8 @@ object DefaultNetworkMonitor {
                     runCatching { NetworkInterface.getByName(name)?.index }.getOrNull()
                 if (index != null) {
                     val metered =
-                        manager?.getNetworkCapabilities(network)
+                        manager
+                            ?.getNetworkCapabilities(network)
                             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == false
                     listener.updateDefaultInterface(name, index, metered, false)
                     return@runCatching

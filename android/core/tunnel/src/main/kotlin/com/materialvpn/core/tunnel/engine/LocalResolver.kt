@@ -47,12 +47,13 @@ object LocalResolver : LocalDNSTransport {
             ctx.errorCode(RCODE_SERVFAIL)
             return
         }
-        val network: Network = DefaultNetworkMonitor.defaultNetwork ?: run {
-            // No underlying network right now (network switch/loss window):
-            // answer SERVFAIL instead of throwing a noisy error per query.
-            ctx.errorCode(RCODE_SERVFAIL)
-            return
-        }
+        val network: Network =
+            DefaultNetworkMonitor.defaultNetwork ?: run {
+                // No underlying network right now (network switch/loss window):
+                // answer SERVFAIL instead of throwing a noisy error per query.
+                ctx.errorCode(RCODE_SERVFAIL)
+                return
+            }
         runBlocking {
             suspendCancellableCoroutine { continuation ->
                 val signal = CancellationSignal()
@@ -99,10 +100,11 @@ object LocalResolver : LocalDNSTransport {
         network: String,
         domain: String,
     ) {
-        val defaultNetwork: Network = DefaultNetworkMonitor.defaultNetwork ?: run {
-            ctx.errorCode(RCODE_SERVFAIL)
-            return
-        }
+        val defaultNetwork: Network =
+            DefaultNetworkMonitor.defaultNetwork ?: run {
+                ctx.errorCode(RCODE_SERVFAIL)
+                return
+            }
         runBlocking {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 suspendCancellableCoroutine { continuation ->
