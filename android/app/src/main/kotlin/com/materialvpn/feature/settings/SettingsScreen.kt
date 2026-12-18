@@ -486,6 +486,4 @@ private fun messageText(message: ScreenMessage): String =
         ScreenMessageKey.SAVED -> stringResource(R.string.settings_saved)
         ScreenMessageKey.SAVE_FAILED -> stringResource(R.string.settings_save_failed)
         ScreenMessageKey.LOAD_FAILED -> stringResource(R.string.settings_load_failed)
-        ScreenMessageKey.FEEDBACK_ENABLED -> stringResource(R.string.settings_feedback_enabled)
-        ScreenMessageKey.FEEDBACK_DISABLED -> stringResource(R.string.settings_feedback_disabled)
     }

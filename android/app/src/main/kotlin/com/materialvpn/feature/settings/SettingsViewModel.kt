@@ -113,27 +113,14 @@ class SettingsViewModel(
                     } else {
                         SettingsSaveResult.Failure(DataFailure.IO_ERROR)
                     }
-                _state.update { state ->
-                    state.copy(
-                        message =
-                            when (result) {
-                                SettingsSaveResult.Saved ->
-                                    ScreenMessage(
-                                        key =
-                                            if (enabled) {
-                                                ScreenMessageKey.FEEDBACK_ENABLED
-                                            } else {
-                                                ScreenMessageKey.FEEDBACK_DISABLED
-                                            },
-                                        tone = ScreenMessageTone.INFO,
-                                    )
-                                is SettingsSaveResult.Failure ->
-                                    ScreenMessage(ScreenMessageKey.SAVE_FAILED, ScreenMessageTone.ERROR)
-                            },
-                        // Revert the optimistic toggle when the save failed.
-                        telemetryEnabled =
-                            if (result is SettingsSaveResult.Failure) !enabled else state.telemetryEnabled,
-                    )
+                if (result is SettingsSaveResult.Failure) {
+                    _state.update {
+                        it.copy(
+                            // Revert the optimistic toggle when the save failed.
+                            telemetryEnabled = !enabled,
+                            message = ScreenMessage(ScreenMessageKey.SAVE_FAILED, ScreenMessageTone.ERROR),
+                        )
+                    }
                 }
             }
     }

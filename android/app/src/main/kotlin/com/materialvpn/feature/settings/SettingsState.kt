@@ -65,6 +65,4 @@ enum class ScreenMessageKey {
     SAVED,
     SAVE_FAILED,
     LOAD_FAILED,
-    FEEDBACK_ENABLED,
-    FEEDBACK_DISABLED,
 }
