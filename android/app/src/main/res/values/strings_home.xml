@@ -27,4 +27,10 @@
     <string name="home_message_toggle_failed">Connection failed</string>
     <string name="home_message_consent_denied">VPN permission was not granted. Enable it to connect.</string>
     <string name="home_message_always_on_vpn_blocked">Always-On VPN is enabled for another app (%1$s). Turn it off in Settings → VPN to connect.</string>
+    <!-- One-time "help us improve" data-collection prompt (after 4 working connections) -->
+    <string name="home_telemetry_prompt_title">Help Material VPN get faster</string>
+    <string name="home_telemetry_prompt_body">Your connections have been working well. Turn on data collection to share anonymous performance stats — like connection speeds and failures — that help us tune the network and make your connections faster and more stable. Nothing personal is ever collected, and you can turn it off anytime in Settings.</string>
+    <string name="home_telemetry_accept">Accept</string>
+    <string name="home_telemetry_decline">Decline</string>
+    <string name="home_message_telemetry_declined">No problem — you can enable data collection anytime in Settings.</string>
 </resources>

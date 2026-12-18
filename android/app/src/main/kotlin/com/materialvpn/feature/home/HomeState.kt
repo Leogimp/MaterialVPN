@@ -13,6 +13,11 @@ data class HomeUiState(
     val statsAvailable: Boolean = false,
     val message: ScreenMessage? = null,
     val configWarning: ConfigWarning? = null,
+    /**
+     * One-time "help us improve" data-collection dialog, queued after the
+     * fourth working connection and shown the next time the app is resumed.
+     */
+    val showTelemetryPrompt: Boolean = false,
 )
 
 data class ConfigWarning(
@@ -32,6 +37,12 @@ sealed interface HomeEvent {
     data object ManageConfigsFromWarning : HomeEvent
 
     data object ConnectAnywayFromWarning : HomeEvent
+
+    /** User accepted the data-collection prompt. */
+    data object AcceptTelemetry : HomeEvent
+
+    /** User declined the data-collection prompt. */
+    data object DeclineTelemetry : HomeEvent
 }
 
 enum class HomeScreenMessageKey {
@@ -39,6 +50,7 @@ enum class HomeScreenMessageKey {
     TOGGLE_FAILED,
     CONSENT_DENIED,
     ALWAYS_ON_VPN_BLOCKED,
+    TELEMETRY_DECLINED,
 }
 
 enum class ScreenMessageTone { INFO, ERROR }

@@ -38,6 +38,15 @@ public sealed class AppSettings
     /// attribute feedback to a client without collecting device identifiers.</summary>
     public string TelemetryFingerprint { get; set; } = "";
 
+    /// <summary>How many connections actually worked (verified by the
+    /// post-connect connectivity probe). Drives the one-time "help us improve"
+    /// data-collection prompt shown after the fourth working connection.</summary>
+    public int SuccessfulConnections { get; set; } = 0;
+
+    /// <summary>The data-collection prompt has been shown once (accepted or
+    /// declined): never pop it up again.</summary>
+    public bool TelemetryPrompted { get; set; } = false;
+
     private static string FilePath => Path.Combine(AppPaths.DataDirectory, "settings.json");
 
     public static AppSettings Load()

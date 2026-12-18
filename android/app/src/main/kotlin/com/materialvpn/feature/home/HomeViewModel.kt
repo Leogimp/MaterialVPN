@@ -7,6 +7,7 @@ import com.materialvpn.core.domain.model.AppSettings
 import com.materialvpn.core.domain.repository.ConfigDataState
 import com.materialvpn.core.domain.repository.ConfigRepository
 import com.materialvpn.core.domain.repository.SettingsRepository
+import com.materialvpn.core.domain.repository.SettingsSaveResult
 import com.materialvpn.core.domain.tunnel.ElapsedTimeClock
 import com.materialvpn.core.domain.tunnel.TunnelController
 import com.materialvpn.core.domain.tunnel.TunnelMode
@@ -161,6 +162,8 @@ class HomeViewModel(
                 _events.tryEmit(HomeEvent.OpenConfigs)
             }
             HomeEvent.ConnectAnywayFromWarning -> connectAnywayFromWarning()
+            HomeEvent.AcceptTelemetry -> acceptTelemetry()
+            HomeEvent.DeclineTelemetry -> declineTelemetry()
         }
     }
 
@@ -271,7 +274,13 @@ class HomeViewModel(
                 delay(2500)
                 if (tunnelController.state.value != TunnelState.CONNECTED) return@launch
                 val ok = probeConnectivity()
-                if (!ok && tunnelController.state.value == TunnelState.CONNECTED) {
+                if (ok) {
+                    // The tunnel actually reaches the internet: this counts as
+                    // a working connection for the data-collection prompt.
+                    recordSuccessfulConnection()
+                    return@launch
+                }
+                if (tunnelController.state.value == TunnelState.CONNECTED) {
                     tunnelController.stop()
                     _state.value =
                         _state.value.copy(
@@ -285,6 +294,80 @@ class HomeViewModel(
                         )
                 }
             }
+    }
+
+    // ----- one-time data-collection prompt -----
+
+    private companion object {
+        /** Working connections before the data-collection prompt is queued. */
+        const val TELEMETRY_PROMPT_AFTER_CONNECTIONS = 4
+    }
+
+    /**
+     * The app came back to the foreground (app start, returned from the
+     * background): if four or more connections actually worked and the user
+     * was never asked, pop the one-time data-collection prompt now — the user
+     * is never interrupted mid-session.
+     */
+    fun onAppResumed() {
+        val settings = currentSettings()
+        if (settings.telemetryEnabled ||
+            settings.telemetryPrompted ||
+            settings.successfulConnections < TELEMETRY_PROMPT_AFTER_CONNECTIONS
+        ) {
+            return
+        }
+        // Mark as asked up-front so the prompt is exactly once per install,
+        // even if the app is killed before answering.
+        _state.value = _state.value.copy(showTelemetryPrompt = true)
+        val repo = settingsRepository ?: return
+        viewModelScope.launch {
+            repo.save(settings.copy(telemetryPrompted = true))
+        }
+    }
+
+    /**
+     * Counts a connection that actually works (the post-connect probe reached
+     * the internet through the tunnel). Once four have accumulated, the next
+     * time the user is back in the app the one-time data-collection prompt
+     * shows up (see [onAppResumed]).
+     */
+    private fun recordSuccessfulConnection() {
+        val repo = settingsRepository ?: return
+        if (_state.value.showTelemetryPrompt) {
+            // The prompt is on screen and its own bookkeeping writes settings;
+            // skip counting so the writes cannot clobber each other. Once the
+            // prompt has been queued the counter is no longer needed anyway.
+            return
+        }
+        viewModelScope.launch {
+            val settings = currentSettings()
+            val updated = settings.copy(successfulConnections = settings.successfulConnections + 1)
+            when (repo.save(updated)) {
+                is SettingsSaveResult.Saved -> Unit
+                is SettingsSaveResult.Failure -> return@launch
+            }
+        }
+    }
+
+    private fun acceptTelemetry() {
+        _state.value = _state.value.copy(showTelemetryPrompt = false)
+        val repo = settingsRepository ?: return
+        viewModelScope.launch {
+            val settings = currentSettings()
+            // Re-mark as asked in the same write in case the prompt state was
+            // never persisted (e.g. the prompt was force-shown by a test).
+            repo.save(settings.copy(telemetryEnabled = true, telemetryPrompted = true))
+        }
+    }
+
+    private fun declineTelemetry() {
+        _state.value = _state.value.copy(showTelemetryPrompt = false)
+        _state.value =
+            _state.value.copy(
+                message =
+                    ScreenMessage(HomeScreenMessageKey.TELEMETRY_DECLINED, ScreenMessageTone.INFO),
+            )
     }
 
     private suspend fun probeConnectivity(): Boolean =

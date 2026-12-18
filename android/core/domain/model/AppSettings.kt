@@ -79,6 +79,17 @@ data class AppSettings(
      * empty list falls back to [DnsMode.AUTO] behavior in the engine config.
      */
     val customDnsServers: String = "",
+    /**
+     * How many connections actually worked (verified by the post-connect
+     * connectivity probe). Drives the one-time "help us improve"
+     * data-collection prompt shown after the fourth working connection.
+     */
+    val successfulConnections: Int = 0,
+    /**
+     * The data-collection prompt has been shown once (accepted or declined):
+     * never pop it up again.
+     */
+    val telemetryPrompted: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_TELEMETRY_ENDPOINT = "https://telem.localcon.space"

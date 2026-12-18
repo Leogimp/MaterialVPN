@@ -52,7 +52,10 @@ fun HomeRoute(
         val observer =
             LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_RESUME -> viewModel.setStatsWindowActive(true)
+                    Lifecycle.Event.ON_RESUME -> {
+                        viewModel.setStatsWindowActive(true)
+                        viewModel.onAppResumed()
+                    }
                     Lifecycle.Event.ON_PAUSE -> viewModel.setStatsWindowActive(false)
                     else -> Unit
                 }

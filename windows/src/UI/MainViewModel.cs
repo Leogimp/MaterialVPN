@@ -112,6 +112,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private bool _suppressNextProbe;
     private int _updateInFlight;
 
+    private bool _isTelemetryPromptOpen;
+
+    /// <summary>Working connections before the one-time "help us improve"
+    /// data-collection prompt is queued for the next time the window is shown.</summary>
+    private const int TelemetryPromptAfterConnections = 4;
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public ObservableCollection<VlessProfile> Profiles { get; } = new();
@@ -166,6 +172,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             SelectedPageIndex = 1;
         });
         ConnectFromWarningCommand = new RelayCommand(async _ => await ConnectFromWarningAsync());
+        AcceptTelemetryCommand = new RelayCommand(_ => AcceptTelemetry());
+        DeclineTelemetryCommand = new RelayCommand(_ => DeclineTelemetry());
     }
 
     // ----- profile groups -----
@@ -586,6 +594,67 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public string DataDirectoryPath => AppPaths.DataDirectory;
 
+    // ----- data collection prompt (one-time, after 4 working connections) -----
+
+    public bool IsTelemetryPromptOpen
+    {
+        get => _isTelemetryPromptOpen;
+        private set { _isTelemetryPromptOpen = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsTelemetryPromptOpen))); }
+    }
+
+    public ICommand AcceptTelemetryCommand { get; }
+    public ICommand DeclineTelemetryCommand { get; }
+
+    /// <summary>
+    /// Called whenever the main window becomes visible/focused again (app
+    /// start, restored from the tray, refocused). If four or more connections
+    /// actually worked and the user was never asked, pops the one-time
+    /// data-collection prompt — the user is never interrupted mid-session.
+    /// </summary>
+    public void NotifyWindowShown() => MaybeShowTelemetryPrompt();
+
+    private void MaybeShowTelemetryPrompt()
+    {
+        if (_settings.TelemetryEnabled || _settings.TelemetryPrompted) return;
+        if (_settings.SuccessfulConnections < TelemetryPromptAfterConnections) return;
+        // Mark as asked up-front so the prompt is exactly once per install,
+        // even if the app is closed before answering.
+        _settings.TelemetryPrompted = true;
+        _settings.Save();
+        IsTelemetryPromptOpen = true;
+    }
+
+    private void AcceptTelemetry()
+    {
+        IsTelemetryPromptOpen = false;
+        TelemetryEnabled = true; // saves, starts collection, shows a status line
+    }
+
+    private void DeclineTelemetry()
+    {
+        IsTelemetryPromptOpen = false;
+        Status = "No problem — you can enable data collection anytime in Settings";
+    }
+
+    /// <summary>
+    /// Counts a connection that actually works (the post-connect probe reached
+    /// the internet through the tunnel). Once four have accumulated, the next
+    /// time the user is back in the app the one-time data-collection prompt
+    /// shows up (see <see cref="MaybeShowTelemetryPrompt"/>).
+    /// </summary>
+    private void RecordSuccessfulConnection()
+    {
+        try
+        {
+            _settings.SuccessfulConnections++;
+            _settings.Save();
+        }
+        catch (Exception ex)
+        {
+            VpnCore.AppPaths.Log("RecordSuccessfulConnection error: " + ex.Message);
+        }
+    }
+
     // ----- commands -----
 
     public ICommand ConnectCommand { get; }
@@ -748,7 +817,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 if (_core.State != CoreState.Connected || !ReferenceEquals(_selected, target)) return;
 
                 var ok = await ProbeConnectivityAsync(ct);
-                if (ct.IsCancellationRequested || ok) return;
+                if (ct.IsCancellationRequested) return;
+                if (ok)
+                {
+                    // The tunnel actually reaches the internet: this counts as
+                    // a working connection for the data-collection prompt.
+                    Application.Current?.Dispatcher?.Invoke(RecordSuccessfulConnection);
+                    return;
+                }
                 if (_core.State != CoreState.Connected || !ReferenceEquals(_selected, target)) return;
 
                 VpnCore.AppPaths.Log("Post-connect connectivity probe failed for " + (target.Name ?? target.Host));

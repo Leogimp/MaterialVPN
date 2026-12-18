@@ -46,6 +46,10 @@ public partial class MainWindow : Window
         };
         _tray.ExitRequested += ExitFromTray;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        // every time the window becomes visible/focused again (app start,
+        // restored from tray, refocused) the one-time data-collection prompt
+        // can pop up if it has been queued
+        Activated += (_, _) => ViewModel.NotifyWindowShown();
 
         _tray.UpdateState(ViewModel.IsBusy, ViewModel.IsConnected, ViewModel.HasError);
         _tray.Show();
@@ -545,6 +549,16 @@ public partial class MainWindow : Window
             if (e.Key == Key.Escape)
             {
                 ViewModel.CancelPurchaseCommand.Execute(null);
+                e.Handled = true;
+            }
+            return;
+        }
+        if (ViewModel.IsTelemetryPromptOpen)
+        {
+            // Escape counts as declining the data-collection prompt
+            if (e.Key == Key.Escape)
+            {
+                ViewModel.DeclineTelemetryCommand.Execute(null);
                 e.Handled = true;
             }
             return;

@@ -38,6 +38,8 @@ fun AppDataSnapshot.toSettings(): AppSettings =
         activePlanSinceEpochMs = settings.activePlanSinceEpochMs,
         dnsMode = settings.dnsMode.toSnapshotDnsMode(),
         customDnsServers = settings.customDnsServers,
+        successfulConnections = settings.successfulConnections,
+        telemetryPrompted = settings.telemetryPrompted,
     )
 
 fun buildSnapshot(
@@ -64,6 +66,8 @@ fun buildSnapshot(
                 activePlanSinceEpochMs = settings.activePlanSinceEpochMs,
                 dnsMode = settings.dnsMode.name,
                 customDnsServers = settings.customDnsServers,
+                successfulConnections = settings.successfulConnections,
+                telemetryPrompted = settings.telemetryPrompted,
             ),
     )
 

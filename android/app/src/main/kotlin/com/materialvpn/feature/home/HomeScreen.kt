@@ -170,6 +170,27 @@ fun HomeScreen(
                 },
             )
         }
+
+        // One-time "help us improve" dialog, queued after the fourth working
+        // connection and shown the next time the app is resumed. Back press /
+        // tap-outside counts as declining (onDismissRequest).
+        if (state.showTelemetryPrompt) {
+            AlertDialog(
+                onDismissRequest = { onEvent(HomeEvent.DeclineTelemetry) },
+                title = { Text(text = stringResource(R.string.home_telemetry_prompt_title)) },
+                text = { Text(text = stringResource(R.string.home_telemetry_prompt_body)) },
+                confirmButton = {
+                    TextButton(onClick = { onEvent(HomeEvent.AcceptTelemetry) }) {
+                        Text(stringResource(R.string.home_telemetry_accept))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { onEvent(HomeEvent.DeclineTelemetry) }) {
+                        Text(stringResource(R.string.home_telemetry_decline))
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -296,4 +317,5 @@ private fun messageText(message: ScreenMessage): Int =
         HomeScreenMessageKey.TOGGLE_FAILED -> R.string.home_message_toggle_failed
         HomeScreenMessageKey.CONSENT_DENIED -> R.string.home_message_consent_denied
         HomeScreenMessageKey.ALWAYS_ON_VPN_BLOCKED -> R.string.home_message_always_on_vpn_blocked
+        HomeScreenMessageKey.TELEMETRY_DECLINED -> R.string.home_message_telemetry_declined
     }

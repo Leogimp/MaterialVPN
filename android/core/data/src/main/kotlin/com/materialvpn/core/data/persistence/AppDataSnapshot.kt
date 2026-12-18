@@ -94,6 +94,10 @@ data class SnapshotSettings(
     val dnsMode: String = "AUTO",
     /** Comma/space separated custom DNS server IPs used in CUSTOM mode. */
     val customDnsServers: String = "",
+    /** Working connections (probe-verified); drives the data-collection prompt. */
+    val successfulConnections: Int = 0,
+    /** The data-collection prompt was shown once: never shown again. */
+    val telemetryPrompted: Boolean = false,
 )
 
 /**
