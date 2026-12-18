@@ -83,6 +83,12 @@ data class SnapshotSettings(
     val telemetryFingerprint: String = "",
     /** User-selected accent color; defaults to the original purple brand. */
     val themeColor: String = "PURPLE",
+    /** Active subscription tier id; empty when no plan is active. */
+    val activePlanId: String = "",
+    /** Billing cycle of the active plan: "monthly" or "yearly". */
+    val activePlanCycle: String = "",
+    /** Epoch millis the active plan was purchased; drives the renewal date. */
+    val activePlanSinceEpochMs: Long = 0L,
 )
 
 /**
