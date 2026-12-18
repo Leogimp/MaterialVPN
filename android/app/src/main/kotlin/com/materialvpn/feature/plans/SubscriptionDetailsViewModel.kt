@@ -286,7 +286,7 @@ class SubscriptionDetailsViewModel(
         const val DEFAULT_CAP_GB = 1_000L
         val DATA_CAP_GB = mapOf("native" to 500L, "adaptive" to 1_000L, "expressive" to 2_000L)
 
-        const val DEMO_PAYMENT_METHOD = "Visa •• 4242 · paid"
+        const val DEMO_PAYMENT_METHOD = "Visa •• 4242"
 
         const val MIN_USAGE_FRACTION = 0.08
         const val USAGE_SPAN = 780.0

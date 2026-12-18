@@ -25,7 +25,7 @@
     <string name="plans_details_allowance">%1$s plan · %2$s monthly allowance</string>
     <string name="plans_details_ring_a11y">%1$s of %2$s used this month</string>
     <string name="plans_details_payment_history">Payment history</string>
-    <string name="plans_details_sessions_time">Total sessions time · %1$s</string>
+    <string name="plans_details_sessions_time">Total sessions time</string>
     <string name="plans_details_no_payments">No payments yet.</string>
     <string name="plans_details_download_invoice">Download last invoice</string>
     <string name="plans_details_cancel_button">Cancel subscription</string>

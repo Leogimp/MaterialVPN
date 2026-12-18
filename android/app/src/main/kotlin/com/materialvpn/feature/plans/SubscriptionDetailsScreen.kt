@@ -123,28 +123,7 @@ fun SubscriptionDetailsScreen(
         ) {
             UsageRingCard(state = state, dataFormat = dataFormat)
 
-            Text(
-                text =
-                    periodSummary(
-                        startMs = state.periodStartEpochMs,
-                        endMs = state.periodEndEpochMs,
-                        cycle = state.planCycle,
-                    ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = Dimens.InlineGap),
-            )
-
-            Text(
-                text =
-                    stringResource(
-                        R.string.plans_details_sessions_time,
-                        dataFormat.formatDuration(state.totalSessionsSeconds),
-                    ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = Dimens.InlineGap),
-            )
+            SessionsTimeCard(state = state, dataFormat = dataFormat)
 
             DownloadInvoiceCard(
                 state = state,
@@ -241,7 +220,12 @@ private fun UsageRingCard(
     val ringDescription = stringResource(R.string.plans_details_ring_a11y, usedText, capText)
 
     VpnCard(modifier = Modifier.fillMaxWidth()) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // fillMaxWidth so the ring is centered in the card, not shifted by
+        // the caption width.
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Box(
                 modifier =
                     Modifier
@@ -299,13 +283,51 @@ private fun UsageRingCard(
                 text = stringResource(R.string.plans_details_allowance, state.planName, capText),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = Dimens.CardContentGap),
+            )
+            val period = periodSummary(state.periodStartEpochMs, state.periodEndEpochMs, state.planCycle)
+            if (period.isNotEmpty()) {
+                Text(
+                    text = period,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Total connected time across sessions, in its own compact block: a small
+ * label over the formatted duration.
+ */
+@Composable
+private fun SessionsTimeCard(
+    state: SubscriptionDetailsUiState,
+    dataFormat: DataFormat,
+) {
+    VpnCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = stringResource(R.string.plans_details_sessions_time),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = dataFormat.formatDuration(state.totalSessionsSeconds),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }
 }
 
-/** "Monthly billing · period Dec 18, 2026 – Jan 18, 2027". */
+/** "Monthly billing · Dec 18, 2026 – Jan 18, 2027". */
 private fun periodSummary(
     startMs: Long,
     endMs: Long,
@@ -316,7 +338,7 @@ private fun periodSummary(
     val formatter = DateFormat.getDateInstance(DateFormat.MEDIUM)
     val start = formatter.format(Date(startMs))
     val end = formatter.format(Date(endMs))
-    return "$cycleLabel billing · period $start – $end"
+    return "$cycleLabel billing · $start – $end"
 }
 
 /** The extra useful action: downloads the last invoice (simulated). */
@@ -354,7 +376,7 @@ private fun DownloadInvoiceCard(
     }
 }
 
-/** One charged line: product, method, date, and the amount on the right. */
+/** One charged line: product and amount, with the method and date below. */
 @Composable
 private fun PaymentHistoryCard(payment: PaymentHistoryEntry) {
     VpnCard(modifier = Modifier.fillMaxWidth()) {
@@ -366,12 +388,12 @@ private fun PaymentHistoryCard(payment: PaymentHistoryEntry) {
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = payment.method,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(payment.paidOnEpochMs)),
+                    text =
+                        buildString {
+                            append(payment.method)
+                            append(" · ")
+                            append(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(payment.paidOnEpochMs)))
+                        },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
