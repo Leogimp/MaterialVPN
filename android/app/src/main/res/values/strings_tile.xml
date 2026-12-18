@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Quick Settings tile (the VPN shortcut in the control panel) -->
+    <string name="tile_label">Material VPN</string>
+    <string name="tile_disconnected">Disconnected</string>
+    <string name="tile_connecting">Connecting…</string>
+    <string name="tile_connected">Connected</string>
+    <string name="tile_disconnecting">Disconnecting…</string>
+    <string name="tile_error">Error</string>
+</resources>
