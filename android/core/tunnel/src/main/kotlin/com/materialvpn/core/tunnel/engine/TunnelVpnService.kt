@@ -28,8 +28,10 @@ import java.util.concurrent.Executors
  *   publishing `Connected` to [RealTunnelController];
  * - rebinds the engine after default-network changes via [TunnelNetworkMonitor];
  * - tears the engine down on stop, engine-requested stop, or revocation;
- * - exposes Connect/Disconnect/Hide actions on the foreground notification,
- *   where Hide detaches the shade entry without stopping the tunnel.
+ * - exposes two actions on the foreground notification: a state-dependent
+ *   Connect-or-Disconnect toggle (Disconnect while a session is starting or
+ *   live, Connect otherwise) and Hide, which removes the shade entry without
+ *   stopping the tunnel.
  *
  * Secrets travel only through [TunnelServiceCoordinator] memory and the
  * engine; nothing is logged.
@@ -48,9 +50,18 @@ class TunnelVpnService : VpnService() {
     private var connected = false
 
     /**
-     * True once the user tapped Hide: the notification is detached from the
-     * foreground state (the tunnel keeps running) and must not be re-posted
-     * by later updates until the next session starts.
+     * Set by the notification Disconnect action so a connect in flight
+     * abandons its readiness probes within one probe interval, instead of
+     * leaving the disconnect queued behind up to a minute of startup work on
+     * the single-thread executor. Cleared by [teardown].
+     */
+    @Volatile
+    private var disconnectRequested = false
+
+    /**
+     * True once the user tapped Hide: the shade entry is gone (the tunnel
+     * keeps running) and must not be re-posted by later updates until the
+     * next session start re-enters the foreground.
      */
     @Volatile
     private var notificationHidden = false
@@ -76,7 +87,7 @@ class TunnelVpnService : VpnService() {
                 // Connect tapped while a session is already starting or live:
                 // keep the running session, just refresh the shade entry.
                 if (connecting || engine?.isRunning() == true) {
-                    updateNotification()
+                    refreshForegroundNotification()
                     return START_NOT_STICKY
                 }
                 val request =
@@ -87,9 +98,12 @@ class TunnelVpnService : VpnService() {
                 if (request == null) {
                     // No app-initiated start is pending and no session is
                     // retained (e.g. a stale shade entry after teardown).
-                    // Nothing to start; the PendingIntent targets startService,
-                    // so there is no startForeground obligation here.
+                    // Nothing to start; satisfy the foreground-start
+                    // obligation of the action PendingIntent, then stop —
+                    // the destroy removes the stale shade entry.
                     Log.i(TAG, "connect requested without a start request")
+                    refreshForegroundNotification()
+                    stopSelf()
                     return START_NOT_STICKY
                 }
                 try {
@@ -105,7 +119,13 @@ class TunnelVpnService : VpnService() {
                     target.execute { connect(request) }
                 }
             }
-            ACTION_DISCONNECT -> executor?.execute(::disconnect)
+            ACTION_DISCONNECT -> {
+                // Flag a start in flight so its readiness probes stop within
+                // one probe interval; the queued disconnect on the executor
+                // then finalizes the session promptly.
+                disconnectRequested = true
+                executor?.execute(::disconnect)
+            }
             ACTION_HIDE -> hideNotification()
             else -> stopSelf()
         }
@@ -164,6 +184,7 @@ class TunnelVpnService : VpnService() {
             var ready = false
             var probes = 0
             while (!ready &&
+                !disconnectRequested &&
                 probes < READINESS_PROBES &&
                 SystemClock.elapsedRealtime() < deadline
             ) {
@@ -176,12 +197,20 @@ class TunnelVpnService : VpnService() {
                         false
                     }
                 if (!ready &&
+                    !disconnectRequested &&
                     probes < READINESS_PROBES &&
                     SystemClock.elapsedRealtime() < deadline &&
                     sleepQuietly(PROBE_INTERVAL_MILLIS)
                 ) {
                     break
                 }
+            }
+            if (disconnectRequested) {
+                // Disconnect arrived while the engine was starting: the
+                // queued disconnect on this same executor tears the
+                // half-started session down and reports Stopped.
+                Log.i(TAG, "connect aborted by disconnect request")
+                return
             }
             if (!ready || !controller.isRunning()) {
                 fail("engine did not become ready", null)
@@ -254,6 +283,7 @@ class TunnelVpnService : VpnService() {
     private fun teardown() {
         connecting = false
         connected = false
+        disconnectRequested = false
         TunnelServiceCoordinator.registerNetworkResetHook(null)
         engine?.stop()
         engine = null
@@ -290,8 +320,18 @@ class TunnelVpnService : VpnService() {
     }
 
     private fun enterForeground() {
-        notificationHidden = false
+        connecting = true
         connected = false
+        refreshForegroundNotification()
+    }
+
+    /**
+     * (Re)posts the foreground notification with the current state and its
+     * two actions. Also the seam that satisfies the `startForeground`
+     * obligation created by the Connect action's PendingIntent.
+     */
+    private fun refreshForegroundNotification() {
+        notificationHidden = false
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(notificationId(), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
@@ -322,15 +362,20 @@ class TunnelVpnService : VpnService() {
                 ),
             )
         }
+        // Two actions: a state-dependent toggle — Disconnect while a session
+        // is starting or live, Connect otherwise — and Hide, which removes
+        // the shade entry without touching the tunnel.
+        val disconnecting = connecting || connected
         return builder
             .addAction(
                 0,
-                getString(R.string.tunnel_action_connect),
-                serviceIntent(ACTION_CONNECT, REQUEST_CODE_CONNECT),
-            ).addAction(
-                0,
-                getString(R.string.tunnel_action_disconnect),
-                serviceIntent(ACTION_DISCONNECT, REQUEST_CODE_DISCONNECT),
+                getString(
+                    if (disconnecting) R.string.tunnel_action_disconnect else R.string.tunnel_action_connect,
+                ),
+                serviceIntent(
+                    if (disconnecting) ACTION_DISCONNECT else ACTION_CONNECT,
+                    if (disconnecting) REQUEST_CODE_DISCONNECT else REQUEST_CODE_CONNECT,
+                ),
             ).addAction(
                 0,
                 getString(R.string.tunnel_action_hide),
@@ -346,29 +391,38 @@ class TunnelVpnService : VpnService() {
     }
 
     /**
-     * Hide: detach the notification from the foreground state so the shade
-     * entry can be swiped away while the tunnel keeps running.
+     * Hide: leave the foreground state and remove the shade entry while the
+     * tunnel keeps running. The next session start re-enters the foreground
+     * (see [enterForeground]).
      */
     private fun hideNotification() {
         notificationHidden = true
-        stopForeground(STOP_FOREGROUND_DETACH)
+        stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
-    /** Removes a detached shade entry left behind by Hide; safe otherwise. */
+    /** Cancels the shade entry from the teardown paths; safe otherwise. */
     private fun cancelNotification() {
         getSystemService(NotificationManager::class.java)?.cancel(notificationId())
     }
 
+    /**
+     * Action PendingIntent. Connect uses the foreground-start form so the
+     * service can be (re)started from the shade and promote itself
+     * immediately; Disconnect/Hide only matter while the service is alive
+     * (its shade entry exists only then), where a plain start delivers
+     * without creating an obligation the handler would have to satisfy.
+     */
     private fun serviceIntent(
         action: String,
         requestCode: Int,
-    ): PendingIntent =
-        PendingIntent.getService(
-            this,
-            requestCode,
-            Intent(this, TunnelVpnService::class.java).setAction(action),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
+    ): PendingIntent {
+        val intent = Intent(this, TunnelVpnService::class.java).setAction(action)
+        return if (action == ACTION_CONNECT) {
+            PendingIntent.getForegroundService(this, requestCode, intent, PendingIntent.FLAG_IMMUTABLE)
+        } else {
+            PendingIntent.getService(this, requestCode, intent, PendingIntent.FLAG_IMMUTABLE)
+        }
+    }
 
     private fun notificationId(): Int = NOTIFICATION_ID
 
