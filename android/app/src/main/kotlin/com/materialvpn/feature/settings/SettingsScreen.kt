@@ -104,7 +104,6 @@ fun SettingsScreen(
             }
             ProtelemetryCard(state = state, onEvent = onEvent)
             AboutCard(state = state)
-            EngineCard(state = state)
         }
     }
 }
@@ -296,29 +295,6 @@ private fun AboutCard(state: SettingsUiState) {
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun EngineCard(state: SettingsUiState) {
-    VpnCard(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.settings_real_engine_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            text =
-                stringResource(
-                    if (state.engineAvailable) {
-                        R.string.settings_real_engine_body
-                    } else {
-                        R.string.settings_real_engine_missing_body
-                    },
-                ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 

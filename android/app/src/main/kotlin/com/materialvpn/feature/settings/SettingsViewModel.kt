@@ -20,7 +20,6 @@ import kotlinx.coroutines.launch
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val tunnelMode: TunnelMode,
-    private val engineAvailable: Boolean = true,
     val appVersion: String,
     val dataDirectory: String,
 ) : ViewModel() {
@@ -30,7 +29,6 @@ class SettingsViewModel(
                 appVersion = appVersion,
                 dataDirectory = dataDirectory,
                 tunnelMode = tunnelMode,
-                engineAvailable = engineAvailable,
             ),
         )
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
