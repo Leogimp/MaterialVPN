@@ -11,8 +11,8 @@ android {
         applicationId = "com.materialvpn"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.2.15"
+        versionCode = 19
+        versionName = "0.2.16"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Telemetry collector bearer token: injected from the environment or
