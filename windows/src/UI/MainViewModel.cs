@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -102,6 +103,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _addInput = "";
     private string _addMessage = "";
     private bool _addMessageIsError;
+    private string _ctaText = "Choose a plan";
 
     private bool _isConfigWarningOpen;
     private string _configWarningMessage = "";
@@ -129,6 +131,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _durationTimer.Tick += (_, _) => UpdateSessionText();
 
         LoadProfiles();
+        foreach (var tier in PlanTier.CreateCatalog(this)) Tiers.Add(tier);
+        LoadPlanState();
 
         ConnectCommand = new RelayCommand(async _ => await ToggleConnectAsync(),
             _ => _selected != null || _core.State is CoreState.Connected or CoreState.Connecting);
@@ -139,6 +143,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
             _ => Volatile.Read(ref _updateInFlight) == 0);
         PingCommand = new RelayCommand(_ => Ping());
         SaveSettingsCommand = new RelayCommand(_ => SaveSettings());
+        PurchaseCommand = new RelayCommand(_ => OpenPurchase(),
+            _ => SelectedTier != null && !(IsSubscribed && SelectedTier.Id == _settings.ActivePlanId));
+        ConfirmPurchaseCommand = new RelayCommand(async _ => await ConfirmPurchaseAsync(), _ => !_purchaseBusy);
+        CancelPurchaseCommand = new RelayCommand(_ => ClosePurchase(), _ => !_purchaseBusy);
         DeleteNodeCommand = new RelayCommand(o => OnDeleteNode(o as VlessProfile));
         ConnectNodeCommand = new RelayCommand(o =>
         {
@@ -295,6 +303,178 @@ public sealed class MainViewModel : INotifyPropertyChanged
         private set { _nodeCountText = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NodeCountText))); }
     }
 
+    // ----- plans (subscription) page -----
+
+    private bool _isYearly;
+    private bool _isSubscribed;
+    private string _activePlanName = "No active plan";
+    private string _activePlanDetail = "Pick a tier below to unlock the network";
+    private bool _isPurchaseOpen;
+    private string _purchaseMessage = "";
+    private PlanTier? _selectedTier;
+    private bool _purchaseBusy;
+
+    /// <summary>The three tiers, low to high: Native, Adaptive, Expressive.</summary>
+    public ObservableCollection<PlanTier> Tiers { get; } = new();
+
+    /// <summary>Yearly billing: two months free, shown everywhere prices are.</summary>
+    public bool IsYearly
+    {
+        get => _isYearly;
+        set
+        {
+            if (_isYearly == value) return;
+            _isYearly = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsYearly)));
+            foreach (var tier in Tiers) tier.NotifyPricingChanged();
+            UpdateCta();
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    public PlanTier? SelectedTier
+    {
+        get => _selectedTier;
+        set
+        {
+            if (ReferenceEquals(_selectedTier, value)) return;
+            _selectedTier = value;
+            foreach (var t in Tiers) t.IsSelected = ReferenceEquals(t, value);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedTier)));
+            UpdateCta();
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    public bool IsSubscribed
+    {
+        get => _isSubscribed;
+        private set { _isSubscribed = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSubscribed))); }
+    }
+
+    public string ActivePlanName
+    {
+        get => _activePlanName;
+        private set { _activePlanName = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ActivePlanName))); }
+    }
+
+    public string ActivePlanDetail
+    {
+        get => _activePlanDetail;
+        private set { _activePlanDetail = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ActivePlanDetail))); }
+    }
+
+    public bool IsPurchaseOpen
+    {
+        get => _isPurchaseOpen;
+        private set { _isPurchaseOpen = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsPurchaseOpen))); }
+    }
+
+    public string PurchaseMessage
+    {
+        get => _purchaseMessage;
+        private set { _purchaseMessage = value ?? ""; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PurchaseMessage))); }
+    }
+
+    public string CtaText
+    {
+        get => _ctaText;
+        private set { _ctaText = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CtaText))); }
+    }
+
+    private void UpdateCta()
+    {
+        if (SelectedTier == null) { CtaText = "Choose a plan"; return; }
+        if (IsSubscribed && SelectedTier.Id == _settings.ActivePlanId)
+        {
+            CtaText = "Current plan";
+            return;
+        }
+        CtaText = $"Subscribe to {SelectedTier.Name} · {SelectedTier.PriceDisplay} {SelectedTier.PriceUnit}";
+    }
+
+    /// <summary>Restores the saved plan and preselects a tier (the active one,
+    /// or the featured "Best value" tier for a fresh install).</summary>
+    private void LoadPlanState()
+    {
+        foreach (var tier in Tiers) tier.NotifyPricingChanged();
+        var active = Tiers.FirstOrDefault(t => t.Id == _settings.ActivePlanId);
+        IsYearly = string.Equals(_settings.ActivePlanCycle, "yearly", StringComparison.OrdinalIgnoreCase);
+        RefreshActivePlan();
+        SelectedTier = active ?? Tiers.FirstOrDefault(t => t.IsFeatured) ?? Tiers.FirstOrDefault();
+    }
+
+    private void RefreshActivePlan()
+    {
+        var active = Tiers.FirstOrDefault(t => t.Id == _settings.ActivePlanId);
+        if (active == null || string.IsNullOrEmpty(_settings.ActivePlanCycle))
+        {
+            IsSubscribed = false;
+            ActivePlanName = "No active plan";
+            ActivePlanDetail = "Pick a tier below to unlock the network";
+            return;
+        }
+
+        IsSubscribed = true;
+        ActivePlanName = active.Name;
+        bool yearly = string.Equals(_settings.ActivePlanCycle, "yearly", StringComparison.OrdinalIgnoreCase);
+        string renews = "-";
+        if (DateTime.TryParse(_settings.ActivePlanSince, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var since))
+        {
+            var next = yearly ? since.AddYears(1) : since.AddMonths(1);
+            renews = next.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+        }
+        ActivePlanDetail = $"{(yearly ? "Yearly" : "Monthly")} billing · renews {renews}";
+    }
+
+    private void OpenPurchase()
+    {
+        if (SelectedTier == null) return;
+        if (IsSubscribed && SelectedTier.Id == _settings.ActivePlanId) return;
+        VpnCore.AppPaths.Log("OpenPurchase: tier=" + SelectedTier.Id + " yearly=" + IsYearly);
+        var tier = SelectedTier;
+        PurchaseMessage =
+            $"{tier.Name} · {(IsYearly ? "yearly" : "monthly")} plan\n" +
+            $"{tier.PriceDisplay} {tier.PriceUnit} — billed {(IsYearly ? "every year" : "every month")}.\n\n" +
+            "Demo checkout. No card is charged and the plan activates immediately.";
+        IsPurchaseOpen = true;
+    }
+
+    private void ClosePurchase() => IsPurchaseOpen = false;
+
+    private async Task ConfirmPurchaseAsync()
+    {
+        var tier = SelectedTier;
+        if (tier == null || _purchaseBusy) return;
+        _purchaseBusy = true;
+        CommandManager.InvalidateRequerySuggested();
+        try
+        {
+            // simulated payment round-trip: the UI shows the confirm dialog
+            // button in its disabled state until this resolves
+            await Task.Delay(1400);
+            _settings.ActivePlanId = tier.Id;
+            _settings.ActivePlanCycle = IsYearly ? "yearly" : "monthly";
+            _settings.ActivePlanSince = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+            _settings.Save();
+            RefreshActivePlan();
+            UpdateCta();
+            IsPurchaseOpen = false;
+            Status = $"Payment successful — {tier.Name} is now active";
+        }
+        catch (Exception ex)
+        {
+            VpnCore.AppPaths.Log("ConfirmPurchase error: " + ex);
+            PurchaseMessage = "Payment failed: " + ex.Message;
+        }
+        finally
+        {
+            _purchaseBusy = false;
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
     // ----- settings page -----
 
     public string MtuText
@@ -421,6 +601,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand ShowNodesCommand { get; }
     public ICommand ManageConfigsFromWarningCommand { get; }
     public ICommand ConnectFromWarningCommand { get; }
+    public ICommand PurchaseCommand { get; }
+    public ICommand ConfirmPurchaseCommand { get; }
+    public ICommand CancelPurchaseCommand { get; }
 
     // ----- implementation -----
 

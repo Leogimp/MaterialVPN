@@ -115,6 +115,19 @@ public partial class MainWindow : Window
             ViewModel.SelectedPageIndex = int.Parse(index);
     }
 
+    private void Tier_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton rb && rb.DataContext is PlanTier tier &&
+            !ReferenceEquals(ViewModel.SelectedTier, tier))
+            ViewModel.SelectedTier = tier;
+    }
+
+    private void Cycle_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton rb && rb.Content is string cycle)
+            ViewModel.IsYearly = cycle.StartsWith("Yearly", StringComparison.Ordinal);
+    }
+
     private void NodeList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (ViewModel.Selected != null && ViewModel.ConnectCommand.CanExecute(null))
@@ -527,6 +540,15 @@ public partial class MainWindow : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (ViewModel.IsPurchaseOpen)
+        {
+            if (e.Key == Key.Escape)
+            {
+                ViewModel.CancelPurchaseCommand.Execute(null);
+                e.Handled = true;
+            }
+            return;
+        }
         if (!ViewModel.IsAddOpen) return;
         if (e.Key == Key.Escape)
         {
