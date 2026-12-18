@@ -1,5 +1,6 @@
 package com.materialvpn.platform
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -171,6 +172,9 @@ class VpnTileService : TileService() {
                     ),
                 )
             } else {
+                // Pre-34 only offers the Intent overload; the lint check cannot
+                // see the API-34 guard, so silence it here instead of globally.
+                @SuppressLint("StartActivityAndCollapseDeprecated")
                 @Suppress("DEPRECATION")
                 startActivityAndCollapse(intent)
             }
