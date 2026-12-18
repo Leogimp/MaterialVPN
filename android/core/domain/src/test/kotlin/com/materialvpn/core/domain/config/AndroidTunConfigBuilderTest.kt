@@ -1,8 +1,8 @@
 package com.materialvpn.core.domain.config
 
 import com.materialvpn.core.domain.REALITY_LINK
-import com.materialvpn.core.domain.parseProfile
 import com.materialvpn.core.domain.model.DnsMode
+import com.materialvpn.core.domain.parseProfile
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
@@ -125,7 +125,13 @@ class AndroidTunConfigBuilderTest {
         // sing-box 1.13, hence the reject rule action).
         assertEquals("quic", rules[0].jsonObject.string("protocol"))
         assertEquals("reject", rules[0].jsonObject.string("action"))
-        assertTrue(rules[0].jsonObject.jsonArray("domain_suffix").map { it.jsonPrimitive.content }.contains("googlevideo.com"))
+        assertTrue(
+            rules[0]
+                .jsonObject
+                .jsonArray("domain_suffix")
+                .map { it.jsonPrimitive.content }
+                .contains("googlevideo.com"),
+        )
         assertEquals("direct", rules[1].jsonObject.string("outbound"))
         assertTrue(rules[1].jsonObject.boolean("ip_is_private"))
         assertEquals("direct", rules[2].jsonObject.string("outbound"))

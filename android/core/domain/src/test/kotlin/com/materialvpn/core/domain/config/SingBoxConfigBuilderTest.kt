@@ -2,8 +2,8 @@ package com.materialvpn.core.domain.config
 
 import com.materialvpn.core.domain.REALITY_LINK
 import com.materialvpn.core.domain.SAMPLE_SS_LINK
-import com.materialvpn.core.domain.parseProfile
 import com.materialvpn.core.domain.model.DnsMode
+import com.materialvpn.core.domain.parseProfile
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray

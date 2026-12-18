@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -73,6 +74,7 @@ fun ConfigsScreen(
 ) {
     val title = stringResource(R.string.configs_title)
     val (statusLine, onProfileDeleted) = rememberStatusFeedback(state)
+    val listState = rememberLazyListState()
 
     VpnScaffold(
         modifier = modifier,
