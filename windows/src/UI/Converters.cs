@@ -62,6 +62,23 @@ public sealed class BoolToVisibility : IValueConverter
         => value is Visibility.Visible;
 }
 
+public sealed class BoolEqualToBool : IValueConverter
+{
+    // Optional ConverterParameter "invert" flips the result, so one toggle can
+    // drive a pair of RadioButtons (checked = value, checked = !value).
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        bool b = value is true;
+        return string.Equals(parameter?.ToString(), "invert", StringComparison.OrdinalIgnoreCase) ? !b : b;
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        bool b = value is true;
+        return string.Equals(parameter?.ToString(), "invert", StringComparison.OrdinalIgnoreCase) ? !b : b;
+    }
+}
+
 public sealed class IntEqualToBool : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)

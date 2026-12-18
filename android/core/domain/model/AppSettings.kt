@@ -44,6 +44,15 @@ data class AppSettings(
     val telemetryFingerprint: String = UUID.randomUUID().toString(),
     /** User-selected app accent color. Default follows system dynamic color. */
     val themeColor: ThemeColor = ThemeColor.DYNAMIC,
+    /**
+     * Active subscription tier id ("native" / "adaptive" / "expressive"); empty
+     * when no plan is active. The purchase flow on the Plans page writes it.
+     */
+    val activePlanId: String = "",
+    /** Billing cycle of the active plan: "monthly" or "yearly". */
+    val activePlanCycle: String = "",
+    /** Epoch millis the active plan was purchased; drives the renewal date. */
+    val activePlanSinceEpochMs: Long = 0L,
 ) {
     companion object {
         const val DEFAULT_TELEMETRY_ENDPOINT = "https://telem.localcon.space"

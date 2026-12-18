@@ -23,9 +23,9 @@ import com.materialvpn.feature.addconfig.AddConfigScreen
 import com.materialvpn.feature.addconfig.AddConfigViewModel
 import com.materialvpn.feature.configs.ConfigsRoute
 import com.materialvpn.feature.home.HomeRoute
+import com.materialvpn.feature.plans.PlansRoute
 import com.materialvpn.feature.qr.QrScannerRoute
 import com.materialvpn.feature.settings.SettingsRoute
-import com.materialvpn.feature.stats.StatsRoute
 
 /** Saved-state key used to hand a scanned QR value back to Add Config. */
 private const val QR_RESULT_KEY = "qr_scanner_result"
@@ -91,8 +91,8 @@ fun MaterialVpnNavHost(
                 onConnectToProfile = { navController.navigateToTopLevel(TopLevelDestination.HOME) },
             )
         }
-        composable(TopLevelDestination.STATS.route) {
-            StatsRoute(viewModel = viewModel(factory = appGraph.statsViewModelFactory))
+        composable(TopLevelDestination.PLANS.route) {
+            PlansRoute(viewModel = viewModel(factory = appGraph.plansViewModelFactory))
         }
         composable(TopLevelDestination.SETTINGS.route) {
             val metadata = rememberAppMetadata()

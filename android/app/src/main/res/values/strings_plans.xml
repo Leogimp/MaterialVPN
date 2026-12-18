@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plans_title">Plans</string>
+    <string name="plans_current_plan">Current plan</string>
+    <string name="plans_no_active_plan">No active plan</string>
+    <string name="plans_billing_monthly">Monthly</string>
+    <string name="plans_billing_yearly">Yearly · save 20%</string>
+    <string name="plans_best_value">Best value</string>
+    <string name="plans_locations_included">Locations included</string>
+    <string name="plans_footnote">Cancel anytime. Prices in USD.</string>
+    <string name="plans_checkout_title">Confirm purchase</string>
+    <string name="plans_checkout_body">Demo checkout. No card is charged and the plan activates immediately.</string>
+    <string name="plans_checkout_confirm">Confirm &amp; pay</string>
+    <string name="plans_checkout_cancel">Cancel</string>
+</resources>

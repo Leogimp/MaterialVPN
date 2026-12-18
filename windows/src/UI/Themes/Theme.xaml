@@ -215,6 +215,47 @@
         <Setter Property="CornerRadius" Value="20"/>
     </Style>
 
+    <!--  Plan selection card (Plans page): an M3 radio-card that highlights with
+          the primary outline and a lifted surface when its tier is selected  -->
+    <Style x:Key="PlanCardStyle" TargetType="RadioButton">
+        <Setter Property="Background" Value="{StaticResource BrushSurface}"/>
+        <Setter Property="Foreground" Value="{StaticResource BrushOnSurface}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PrimaryFocusVisualStyle}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="22"
+                            BorderBrush="Transparent" BorderThickness="2"
+                            HorizontalAlignment="Stretch">
+                        <ContentPresenter HorizontalAlignment="Stretch"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BrushPrimary}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource BrushSurfaceContainerHigh}"/>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                                <Condition Property="IsChecked" Value="False"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Bd" Property="Background" Value="#FF26232D"/>
+                        </MultiTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--  Small info chip (country / location pills on the plan cards)  -->
+    <Style x:Key="ChipStyle" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource BrushSurfaceContainerHigh}"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="Padding" Value="9,5"/>
+    </Style>
+
     <!--  M3 switch (used for the opt-in Protelemetry toggle)  -->
     <Style x:Key="SwitchStyle" TargetType="CheckBox">
         <Setter Property="Cursor" Value="Hand"/>

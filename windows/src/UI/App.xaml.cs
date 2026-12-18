@@ -17,6 +17,21 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Surface every crash path into the app log so issues can be
+        // diagnosed without a debugger attached.
+        DispatcherUnhandledException += (_, args) =>
+        {
+            AppPaths.Log("Dispatcher exception: " + args.Exception);
+            args.Handled = true;
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            AppPaths.Log("Unhandled exception: " + args.ExceptionObject);
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            AppPaths.Log("Unobserved task exception: " + args.Exception);
+            args.SetObserved();
+        };
+
         // materialvpn://add-sub?url=... links arrive as command-line arguments.
         var deepLinkUrl = "";
         foreach (var arg in e.Args)

@@ -22,6 +22,17 @@ public sealed class AppSettings
     /// on purpose; set it here or via a secret store, never in source.</summary>
     public string TelemetryToken { get; set; } = "";
 
+    /// <summary>Active subscription tier id (empty = no plan). Demo checkout:
+    /// the purchase flow on the Plans page writes the tier the user chose.</summary>
+    public string ActivePlanId { get; set; } = "";
+
+    /// <summary>Billing cycle of the active plan: "monthly" or "yearly".</summary>
+    public string ActivePlanCycle { get; set; } = "";
+
+    /// <summary>ISO-8601 UTC moment the active plan was purchased; drives the
+    /// renewal date shown on the Plans page.</summary>
+    public string ActivePlanSince { get; set; } = "";
+
     /// <summary>Anonymous install fingerprint: a random GUID generated once per
     /// install and sent as an OTLP resource attribute so the backend can
     /// attribute feedback to a client without collecting device identifiers.</summary>
