@@ -44,7 +44,7 @@ Grab the latest build from **[GitHub Releases](https://github.com/Leogimp/Materi
 | Platform | Package |
 | --- | --- |
 | **Windows 10/11 (x64)** | Setup `.exe` (recommended) or portable `win-x64` zip |
-| **Android** | Signed APK: `arm64-v8a` for modern phones, `armeabi-v7a` for older 32-bit devices |
+| **Android** | Signed APK: `arm64-v8a` for modern phones |
 
 > [!NOTE]
 > The Windows app requests **administrator privileges** to create the Wintun adapter. Accept the elevation prompt on launch.

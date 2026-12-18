@@ -33,16 +33,22 @@ The APKs now ship the real tunnel: a `TunnelVpnService` establishes the tun inte
 
 ## libbox AAR provenance
 
-`native/libbox/libbox.aar` is built from source with a pinned toolchain; `tools/build-libbox.sh` reproduces it and CI re-runs the build, comparing entry-level content (native libraries, manifest, proguard rules and the generated bindings' API surface) against the committed artifact — the AAR zip container itself is not byte-reproducible, so a whole-file hash would false-fail across machines:
+`native/libbox/libbox.aar` is built from source with a pinned toolchain; `tools/build-libbox.sh` reproduces it and CI re-runs the build, comparing entry-level content (native libraries, manifest, proguard rules and the generated bindings' API surface) against the committed artifact — the AAR zip container itself is not byte-reproducible, so a whole-file hash would false-fail across machines.
 
-- sing-box v1.14.6, module `./experimental/libbox`
-- Build tags: `with_gvisor,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0`
-- gomobile v0.1.12 (SagerNet fork), `-androidapi 24`, ABIs `arm64-v8a, armeabi-v7a, x86_64` (per-ABI binds merged with sing-box `merge_aar`)
-- Go 1.26.11, Android NDK 27.1.12297006, JDK 17, `GOFLAGS="-p=1"`, `GOGC=40`
+The engine is the **sing-box-lx** fork (`Leadaxe/sing-box-lx`, a thin downstream of upstream sing-box kept rebaseable on upstream tags). Upstream refuses the XHTTP transport (its VLESS transports are only `http, ws, quic, grpc, httpupgrade`), so subscription nodes with `type=xhttp` fail at engine start on the vanilla engine; the fork adds XHTTP (`with_xhttp`) and the REALITY post-quantum key share required by Xray >= v26.9.8 servers. The fork's own published Android AAR omits `with_clash_api` (its app drives the core over the native CommandClient), but this repository probes readiness and traffic through the Clash REST API, so this build adds `with_clash_api` back — the same code path the fork's desktop binaries (and our Windows engine) ship.
+
+- sing-box-lx v1.14.9-lx.56 (base: upstream sing-box v1.14.9), module `./experimental/libbox`; the four go.mod submodules (`wireguard-go`, `sing-tun`, `gvisor`, `utls`) are mandatory source replaces and are checked out with `--recurse-submodules`
+- Build tags: `with_gvisor,with_utls,with_clash_api,with_xhttp,badlinkname,tfogo_checklinkname0`
+- gomobile v0.1.13 (SagerNet fork, the version the fork's `lib_install` target pins), `-androidapi 24`, ABIs `arm64-v8a, x86_64` (per-ABI binds merged with sing-box `merge_aar`; the 32-bit armeabi-v7a ABI was dropped)
+- Go 1.27.5 (the fork's pinned `go.version`), Android NDK 27.1.12297006, JDK 17, `GOFLAGS="-p=1"`, `GOGC=40`
 - Checksum file: `native/libbox/libbox.sha256`
 - CI verifies every push with the `libbox-verify` job (`tools/build-libbox.sh --verify`)
+- Windows bundles the matching fork binary (`windows/assets/sing-box.exe`, from the fork's `sing-box-1.14.9-lx.56-windows-amd64.zip`, plus the 386 legacy build for `win-x86`); the desktop tag set keeps `with_clash_api`, which the client uses for readiness probing and stats
 
 ## Build
+
+- The libbox AAR is built from source (`tools/build-libbox.sh`) and needs the
+  Android NDK; see "libbox AAR provenance" below.
 
 Prerequisites:
 
@@ -109,7 +115,7 @@ The following checks pass locally:
 - `:app:assembleRelease`
 - `:app:lintRelease`
 
-The GitHub Actions CI workflow runs formatting, domain tests, debug APK assembly and lint, plus a `libbox-verify` job that rebuilds the pinned AAR and compares its sha256 with the committed checksum. Tagged Android releases additionally build and lint the release variant, then sign and verify the APK before publishing it to GitHub Releases.
+The GitHub Actions CI workflow runs formatting, domain tests, debug APK assembly and lint, plus a `libbox-verify` job that rebuilds the pinned AAR from sing-box-lx source and compares it entry by entry with the committed checksum. Tagged Android releases additionally build and lint the release variant, then sign and verify the APK before publishing it to GitHub Releases.
 
 ## Module roadmap
 
@@ -118,7 +124,7 @@ The GitHub Actions CI workflow runs formatting, domain tests, debug APK assembly
 - `:core:data` — Room, DataStore, Keystore encryption and repositories (Phase 3).
 - `:core:tunnel` — `VpnService`, libbox engine, platform interface, network monitor and stats source.
 - `:benchmark` — device performance and handoff measurements (Phase 0/5).
-- `native/libbox` — pinned AAR binary, sha256 checksum and reproducible build script (`tools/build-libbox.sh`); consumed by `:core:tunnel` as a local AAR dependency.
+- `native/libbox` — pinned AAR binary, sha256 checksum and reproducible source-build script (`tools/build-libbox.sh`, sing-box-lx); consumed by `:core:tunnel` as a local AAR dependency.
 
 ## Security notes
 

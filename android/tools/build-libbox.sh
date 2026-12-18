@@ -1,18 +1,35 @@
 #!/usr/bin/env bash
 #
-# Reproducible source build of the pinned libbox AAR bundled by the tunnel
-# engine (`native/libbox/libbox.aar`, consumed through `:native:libbox`).
-# CI re-runs this script with --verify and compares the rebuilt AAR's sha256
-# against the committed checksum file.
+# Reproducible source build of the libbox AAR bundled by the tunnel engine
+# (`native/libbox/libbox.aar`, consumed through `:core:tunnel` as a local AAR
+# file dependency). CI re-runs this script with --verify and compares the
+# rebuilt AAR's sha256 against the committed checksum file.
+#
+# The engine is the sing-box-lx fork (Leadaxe/sing-box-lx, a thin downstream
+# of upstream sing-box kept rebaseable on upstream tags). Upstream sing-box
+# refuses the XHTTP transport (its VLESS transports are only
+# `http, ws, quic, grpc, httpupgrade`), so subscription nodes with
+# `type=xhttp` fail at engine start on the vanilla engine; the fork adds
+# XHTTP (`with_xhttp`) plus the REALITY post-quantum key share required by
+# Xray >= v26.9.8 servers. The fork's own Android AAR build omits
+# `with_clash_api` (its app drives the core over the native CommandClient),
+# but this repository probes readiness and traffic through the Clash REST
+# API, so the tag set here adds `with_clash_api` back — it is the same code
+# path the fork's desktop binaries ship.
 #
 # Pinned inputs:
-#   sing-box   v1.14.6        (module ./experimental/libbox)
-#   gomobile   v0.1.12        SagerNet fork:
-#                              go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.12
-#                              go install github.com/sagernet/gomobile/cmd/gobind@v0.1.12
-#   Go         1.26.11 or newer
+#   sing-box-lx v1.14.9-lx.56 (base: upstream sing-box v1.14.9),
+#               module ./experimental/libbox; four go.mod submodules are
+#               mandatory source replaces (wireguard-go, sing-tun, gvisor,
+#               utls) and must be checked out with --recurse-submodules
+#   gomobile   v0.1.13 (SagerNet fork), the version the fork's `lib_install`
+#               target pins:
+#               go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.13
+#               go install github.com/sagernet/gomobile/cmd/gobind@v0.1.13
+#   Go         1.27.5 or newer (the fork's pinned go.version)
 #   Android NDK 27.1.12297006 (ANDROID_NDK_HOME)
-#   JDK 17                     (JAVA_HOME)
+#   Android SDK with platforms;android-24 (ANDROID_SDK_ROOT)
+#   JDK 17     (JAVA_HOME)
 #
 # Build procedure (exact flags used for the committed AAR): one gomobile bind
 # per ABI followed by sing-box's merge_aar, so the output is byte-reproducible:
@@ -25,18 +42,18 @@
 #     -libname=box \
 #     -trimpath \
 #     -buildvcs=false \
-#     -ldflags '-X github.com/sagernet/sing-box/constant.Version=1.14.6 -X runtime.godebugDefault=multipathtcp=0,tlssha1=1 -checklinkname=0 -s -w -buildid=' \
-#     -tags 'with_gvisor,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0' \
+#     -ldflags '-X github.com/sagernet/sing-box/constant.Version=1.14.9-lx.56 -X runtime.godebugDefault=multipathtcp=0,tlssha1=1 -checklinkname=0 -s -w -buildid=' \
+#     -tags 'with_gvisor,with_utls,with_clash_api,with_xhttp,badlinkname,tfogo_checklinkname0' \
 #     ./experimental/libbox
 #   go run ./cmd/internal/merge_aar -output <out> <per-abi inputs>
 #
 # <abis> is `android/arm64` for the current arm64-v8a-only AAR (checksum
 # native/libbox/libbox.arm64.sha256) or a comma list such as
-# `android/arm,android/arm64,android/amd64` for the 3-ABI variant (checksum
+# `android/arm64,android/amd64` for the 2-ABI variant (checksum
 # native/libbox/libbox.sha256). Override with --abis.
 #
-# Environment used by the build: JAVA_HOME (JDK 17), ANDROID_SDK_HOME and
-# ANDROID_SDK_ROOT (Android SDK), ANDROID_NDK_HOME, GOFLAGS="-p=1", GOGC=40.
+# Environment used by the build: JAVA_HOME (JDK 17), ANDROID_SDK_ROOT
+# (Android SDK), ANDROID_NDK_HOME, GOFLAGS="-p=1", GOGC=40.
 #
 # Usage:
 #   tools/build-libbox.sh                 rebuild android/native/libbox/libbox.aar
@@ -46,8 +63,11 @@
 #                                         the sha256 with the committed
 #                                         checksum file (prefers
 #                                         libbox.sha256 when present)
-#   tools/build-libbox.sh --abis arm64    override the ABIs (arm, arm64,
-#                                         386, amd64); comma-separated
+#   tools/build-libbox.sh --abis arm64    override the ABIs (arm64, 386,
+#                                         amd64); comma-separated
+#
+# The 32-bit armeabi-v7a (arm) ABI was dropped: release APKs ship arm64-v8a
+# only and the AAR carries no 32-bit ARM library.
 #
 # Set LIBBOX_ALLOW_NDK_MISMATCH=1 to skip the exact NDK revision check.
 
@@ -59,13 +79,14 @@ AAR_DIR="${ANDROID_DIR}/native/libbox"
 AAR_RELATIVE="android/native/libbox/libbox.aar"
 AAR_PATH="${AAR_DIR}/libbox.aar"
 
-SING_BOX_TAG="v1.14.6"
-GOMOBILE_VERSION="v0.1.12"
-BUILD_TAGS="with_gvisor,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0"
+FORK_REPO="https://github.com/Leadaxe/sing-box-lx.git"
+FORK_TAG="v1.14.9-lx.56"
+GOMOBILE_VERSION="v0.1.13"
+BUILD_TAGS="with_gvisor,with_utls,with_clash_api,with_xhttp,badlinkname,tfogo_checklinkname0"
+VERSION_STRING="1.14.9-lx.56"
 ANDROID_API=24
-MIN_GO_VERSION="1.26.11"
+MIN_GO_VERSION="1.27.5"
 NDK_REVISION="27.1.12297006"
-GOBIN_URL="https://github.com/SagerNet/sing-box.git"
 
 MODE="build"
 ABIS=""
@@ -86,19 +107,19 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-# The 3-ABI checksum file switches the default target; the current committed
-# variant is arm64-v8a only.
+# The 2-ABI checksum file switches the default target; the current committed
+# variant is arm64-v8a + x86_64.
 if [ -z "${ABIS}" ] && [ -f "${AAR_DIR}/libbox.sha256" ]; then
-    ABIS="arm,arm64,amd64"
+    ABIS="arm64,amd64"
 fi
 if [ -z "${ABIS}" ]; then
     ABIS="arm64"
 fi
 for abi in ${ABIS//,/ }; do
     case "${abi}" in
-        arm | arm64 | 386 | amd64) ;;
+        arm64 | 386 | amd64) ;;
         *)
-            echo "unsupported ABI: ${abi} (use arm, arm64, 386 or amd64)" >&2
+            echo "unsupported ABI: ${abi} (use arm64, 386 or amd64)" >&2
             exit 2
             ;;
     esac
@@ -120,6 +141,8 @@ if [ -z "${SDK_DIR}" ]; then
 fi
 export ANDROID_SDK_ROOT="${SDK_DIR}"
 export ANDROID_SDK_HOME="${SDK_DIR}"
+# gomobile itself only honours ANDROID_HOME.
+export ANDROID_HOME="${SDK_DIR}"
 
 if [ -n "${ANDROID_NDK_HOME:-}" ] && [ -f "${ANDROID_NDK_HOME}/source.properties" ]; then
     FOUND_NDK="$(grep '^Pkg.Revision' "${ANDROID_NDK_HOME}/source.properties" | cut -d= -f2 | tr -d ' \r')"
@@ -143,7 +166,15 @@ if ! printf '%s\n' "${MIN_GO_VERSION}" "${GO_VERSION}" | sort -V -c 2> /dev/null
     exit 1
 fi
 
-export GOFLAGS="-p=1"
+# Parallelism: -p=1 keeps the local build within small-memory sandboxes
+# (7 GB). It does not affect the emitted bytes (Go's -p only schedules
+# package builds), so CI may override it for speed:
+#   LIBBOX_GOFLAGS="-p=4" tools/build-libbox.sh --verify
+if [ -n "${LIBBOX_GOFLAGS:-}" ]; then
+    export GOFLAGS="${LIBBOX_GOFLAGS}"
+else
+    export GOFLAGS="-p=1"
+fi
 export GOGC="40"
 
 echo "==> Installing gomobile ${GOMOBILE_VERSION}"
@@ -156,8 +187,8 @@ export PATH="${GOPATH_BIN}:${PATH}"
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/libbox-build.XXXXXX")"
 trap 'rm -rf "${WORK_DIR}"' EXIT
 
-echo "==> Cloning sing-box at ${SING_BOX_TAG}"
-git clone --quiet --depth 1 --branch "${SING_BOX_TAG}" "${GOBIN_URL}" "${WORK_DIR}/sing-box"
+echo "==> Cloning sing-box-lx at ${FORK_TAG} (with submodules)"
+git clone --quiet --depth 1 --branch "${FORK_TAG}" --recurse-submodules "${FORK_REPO}" "${WORK_DIR}/sing-box"
 
 OUTPUT="${WORK_DIR}/libbox.aar"
 cd "${WORK_DIR}/sing-box"
@@ -178,7 +209,7 @@ for abi in ${ABIS//,/ }; do
         -libname=box \
         -trimpath \
         -buildvcs=false \
-        -ldflags '-X github.com/sagernet/sing-box/constant.Version=1.14.6 -X runtime.godebugDefault=multipathtcp=0,tlssha1=1 -checklinkname=0 -s -w -buildid=' \
+        -ldflags "-X github.com/sagernet/sing-box/constant.Version=${VERSION_STRING} -X runtime.godebugDefault=multipathtcp=0,tlssha1=1 -checklinkname=0 -s -w -buildid=" \
         -tags "${BUILD_TAGS}" \
         ./experimental/libbox
     INPUTS="${INPUTS} ${ABI_AAR}"
@@ -191,7 +222,6 @@ AAR_HASH="$(sha256sum "${OUTPUT}" | cut -d' ' -f1)"
 # ABI name -> jni directory inside the AAR.
 jni_dir() {
     case "$1" in
-        arm) printf 'armeabi-v7a' ;;
         arm64) printf 'arm64-v8a' ;;
         386) printf 'x86' ;;
         amd64) printf 'x86_64' ;;
