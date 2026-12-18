@@ -48,6 +48,11 @@ data class SubscriptionDetailsUiState(
     val cancelInFlight: Boolean = false,
     /** Transient confirmation shown after "Download invoice". */
     val invoiceNote: String? = null,
+    /**
+     * Simulated total connected time across sessions since the plan was
+     * activated. Recomputed with fresh "now" every time the page opens.
+     */
+    val totalSessionsSeconds: Long = 0L,
 ) {
     val isSubscribed: Boolean get() = planId.isNotEmpty()
 
@@ -68,6 +73,9 @@ sealed interface SubscriptionDetailsEvent {
     data object ConfirmCancel : SubscriptionDetailsEvent
 
     data object DownloadInvoice : SubscriptionDetailsEvent
+
+    /** The page was opened: recompute the time-derived values with fresh "now". */
+    data object Refresh : SubscriptionDetailsEvent
 }
 
 sealed interface SubscriptionDetailsEffect {
@@ -109,7 +117,13 @@ class SubscriptionDetailsViewModel(
                 _state.value = _state.value.copy(cancelOpen = false)
             SubscriptionDetailsEvent.ConfirmCancel -> confirmCancel()
             SubscriptionDetailsEvent.DownloadInvoice -> showInvoiceNote()
+            SubscriptionDetailsEvent.Refresh -> refresh()
         }
+    }
+
+    /** The page was just opened: republish from the latest settings snapshot. */
+    private fun refresh() {
+        (settingsRepository.state.value as? SettingsDataState.Ready)?.settings?.let(::publishState)
     }
 
     private fun publishState(settings: AppSettings) {
@@ -128,6 +142,7 @@ class SubscriptionDetailsViewModel(
                     periodStartEpochMs = 0L,
                     periodEndEpochMs = 0L,
                     payments = emptyList(),
+                    totalSessionsSeconds = 0L,
                     cancelOpen = false,
                     invoiceNote = null,
                 )
@@ -150,6 +165,8 @@ class SubscriptionDetailsViewModel(
         }
 
         val usedBytes = simulateUsage(settings.activePlanId, capBytes)
+        val totalSessionsSeconds =
+            simulateSessionSeconds(settings.activePlanId, settings.activePlanSinceEpochMs, now)
 
         // Every charge since the purchase: the activation charge plus one
         // per elapsed cycle, newest first.
@@ -185,6 +202,7 @@ class SubscriptionDetailsViewModel(
                 periodStartEpochMs = periodStart,
                 periodEndEpochMs = periodStart + cycleMs,
                 payments = charges,
+                totalSessionsSeconds = totalSessionsSeconds,
             )
     }
 
@@ -238,6 +256,24 @@ class SubscriptionDetailsViewModel(
         return (capBytes * fraction).toLong()
     }
 
+    /**
+     * Simulated total connected time: a deterministic per-plan share of the
+     * time elapsed since activation, so it creeps up like real usage but stays
+     * stable while reading. Recomputed with fresh "now" each time the page
+     * opens (the view model is recreated per visit and [onEvent] [Refresh]).
+     */
+    private fun simulateSessionSeconds(
+        planId: String,
+        sinceEpochMs: Long,
+        nowMs: Long,
+    ): Long {
+        val elapsedSeconds = (nowMs - sinceEpochMs).coerceAtLeast(0L) / 1000L
+        if (elapsedSeconds <= 0L) return 0L
+        val seed = Math.abs(planId.hashCode() * 31L + 17L)
+        val fraction = MIN_SESSION_FRACTION + (seed % SESSION_FRACTION_SPAN) / SESSION_FRACTION_SPAN.toDouble()
+        return (elapsedSeconds * fraction).toLong()
+    }
+
     private companion object {
         const val MONTH_MS = 365L * 24 * 60 * 60 * 1000 / 12
         const val YEAR_MS = 365L * 24 * 60 * 60 * 1000
@@ -254,6 +290,8 @@ class SubscriptionDetailsViewModel(
 
         const val MIN_USAGE_FRACTION = 0.08
         const val USAGE_SPAN = 780.0
+        const val MIN_SESSION_FRACTION = 0.25
+        const val SESSION_FRACTION_SPAN = 500.0
         const val PERIOD_ROLL_GUARD = 240
         const val MAX_PAYMENTS = 12
 

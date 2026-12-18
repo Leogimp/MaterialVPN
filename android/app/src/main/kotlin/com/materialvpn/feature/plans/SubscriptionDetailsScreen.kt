@@ -67,8 +67,9 @@ private val RingStrokeWidth = 18.dp
  * The subscription-details page, opened by tapping the current-plan card on
  * the Plans tab. It is only reachable while a plan is active. Contents: the
  * monthly usage ring (a bold clockwise arc with used/remaining GB in the
- * middle), the download-invoice action, the payment history, and the cancel
- * subscription action with its confirmation dialog.
+ * middle), the total sessions time, the download-invoice action, a bounded
+ * scrollable payment history, and the cancel subscription action pinned at
+ * the bottom with its confirmation dialog.
  */
 @Composable
 fun SubscriptionDetailsScreen(
@@ -107,12 +108,16 @@ fun SubscriptionDetailsScreen(
             return@VpnScaffold
         }
         val dataFormat = rememberDataFormat()
+        // Opening the page recomputes the time-derived values (usage day,
+        // total sessions time) so they are current on every visit.
+        LaunchedEffect(Unit) { onEvent(SubscriptionDetailsEvent.Refresh) }
+        // Fixed layout: the usage and actions stay put, the payment history
+        // scrolls in the remaining space, and the cancel action stays visible.
         Column(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = Dimens.ScreenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(Dimens.CardGap),
         ) {
@@ -124,6 +129,17 @@ fun SubscriptionDetailsScreen(
                         startMs = state.periodStartEpochMs,
                         endMs = state.periodEndEpochMs,
                         cycle = state.planCycle,
+                    ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Dimens.InlineGap),
+            )
+
+            Text(
+                text =
+                    stringResource(
+                        R.string.plans_details_sessions_time,
+                        dataFormat.formatDuration(state.totalSessionsSeconds),
                     ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -142,15 +158,26 @@ fun SubscriptionDetailsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Dimens.InlineGap),
             )
-            state.payments.forEach { payment ->
-                PaymentHistoryCard(payment = payment)
-            }
-            if (state.payments.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.plans_details_no_payments),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            // Bounded, independently scrollable payment list: it fills the
+            // space between the header above and the actions pinned below,
+            // so a long history no longer pushes the page out of shape.
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Dimens.CardGap),
+            ) {
+                state.payments.forEach { payment ->
+                    PaymentHistoryCard(payment = payment)
+                }
+                if (state.payments.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.plans_details_no_payments),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             Button(

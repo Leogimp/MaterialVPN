@@ -1,6 +1,7 @@
 package com.materialvpn.feature.plans
 
 import com.materialvpn.core.domain.model.AppSettings
+import com.materialvpn.core.domain.repository.SettingsDataState
 import com.materialvpn.testing.FakeSettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,6 +19,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SubscriptionDetailsViewModelTest {
+    private val dayMs = 24L * 60 * 60 * 1000
     private val subscribedSettings =
         AppSettings(
             activePlanId = "adaptive",
@@ -59,6 +61,36 @@ class SubscriptionDetailsViewModelTest {
             assertEquals("Adaptive · Monthly", payments.first().title)
             assertEquals("$7.99", payments.first().amount)
             assertEquals(subscribedSettings.activePlanSinceEpochMs, payments.first().paidOnEpochMs)
+        }
+
+    @Test
+    fun `total sessions time grows with time since activation`() =
+        runTest {
+            val twoDaysAgo = System.currentTimeMillis() - 2 * dayMs
+            val settings = subscribedSettings.copy(activePlanSinceEpochMs = twoDaysAgo)
+            val viewModel = SubscriptionDetailsViewModel(FakeSettingsRepository(settings))
+            val state = viewModel.state.value
+
+            // Some simulated share of the elapsed time was spent connected.
+            assertTrue(state.totalSessionsSeconds > 0L)
+            assertTrue(state.totalSessionsSeconds < 2 * dayMs / 1000L)
+        }
+
+    @Test
+    fun `opening the screen refreshes the sessions time`() =
+        runTest {
+            val repository = FakeSettingsRepository(subscribedSettings)
+            val viewModel = SubscriptionDetailsViewModel(repository)
+            assertEquals(0L, viewModel.state.value.totalSessionsSeconds)
+
+            // Two days pass between visits; reopening the screen refreshes.
+            val twoDaysAgo = System.currentTimeMillis() - 2 * dayMs
+            repository.publish(
+                SettingsDataState.Ready(subscribedSettings.copy(activePlanSinceEpochMs = twoDaysAgo)),
+            )
+            viewModel.onEvent(SubscriptionDetailsEvent.Refresh)
+
+            assertTrue(viewModel.state.value.totalSessionsSeconds > 0L)
         }
 
     @Test
