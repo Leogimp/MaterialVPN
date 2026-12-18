@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -66,7 +64,7 @@ private val RingStrokeWidth = 18.dp
 /**
  * The subscription-details page, opened by tapping the current-plan card on
  * the Plans tab. It is only reachable while a plan is active. Contents: the
- * monthly usage ring (a bold clockwise arc with used/remaining GB in the
+ * monthly usage ring (a bold clockwise arc with the used GB in the
  * middle), the total sessions time, the download-invoice action, a bounded
  * scrollable payment history, and the cancel subscription action pinned at
  * the bottom with its confirmation dialog.
@@ -195,7 +193,7 @@ fun SubscriptionDetailsScreen(
 
 /**
  * The usage ring: a bold track with the used share filled clockwise from 12
- * o'clock. The center shows the GB used this month and the GB left.
+ * o'clock. The center shows the GB used this month.
  */
 @Composable
 private fun UsageRingCard(
@@ -215,7 +213,6 @@ private fun UsageRingCard(
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val progressColor = MaterialTheme.colorScheme.primary
     val usedText = dataFormat.formatBytes(state.usedBytes)
-    val remainingText = dataFormat.formatBytes(state.remainingBytes)
     val capText = dataFormat.formatBytes(state.capBytes)
     val ringDescription = stringResource(R.string.plans_details_ring_a11y, usedText, capText)
 
@@ -270,13 +267,6 @@ private fun UsageRingCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(modifier = Modifier.height(Dimens.InlineGap))
-                    Text(
-                        text = stringResource(R.string.plans_details_remaining, remainingText),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center,
-                    )
                 }
             }
             Text(
@@ -286,15 +276,6 @@ private fun UsageRingCard(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = Dimens.CardContentGap),
             )
-            val period = periodSummary(state.periodStartEpochMs, state.periodEndEpochMs, state.planCycle)
-            if (period.isNotEmpty()) {
-                Text(
-                    text = period,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
         }
     }
 }
@@ -325,20 +306,6 @@ private fun SessionsTimeCard(
             )
         }
     }
-}
-
-/** "Monthly billing · Dec 18, 2026 – Jan 18, 2027". */
-private fun periodSummary(
-    startMs: Long,
-    endMs: Long,
-    cycle: String,
-): String {
-    if (startMs <= 0L || endMs <= 0L) return ""
-    val cycleLabel = if (cycle.equals("yearly", ignoreCase = true)) "Yearly" else "Monthly"
-    val formatter = DateFormat.getDateInstance(DateFormat.MEDIUM)
-    val start = formatter.format(Date(startMs))
-    val end = formatter.format(Date(endMs))
-    return "$cycleLabel billing · $start – $end"
 }
 
 /** The extra useful action: downloads the last invoice (simulated). */

@@ -21,7 +21,6 @@
     <string name="plans_action_downgrade">Downgrade</string>
     <string name="plans_action_current">Current plan</string>
     <string name="plans_details_used_this_month">used this month</string>
-    <string name="plans_details_remaining">%1$s left this month</string>
     <string name="plans_details_allowance">%1$s plan · %2$s monthly allowance</string>
     <string name="plans_details_ring_a11y">%1$s of %2$s used this month</string>
     <string name="plans_details_payment_history">Payment history</string>
