@@ -59,6 +59,10 @@ class TunnelVpnService : VpnService() {
         super.onCreate()
         executor = Executors.newSingleThreadExecutor()
         createNotificationChannel()
+        // The shared underlay monitor must be up before anything reads
+        // DefaultNetworkMonitor.defaultNetwork (LocalResolver, interface
+        // publish, network-change resets).
+        DefaultNetworkMonitor.start(this)
         networkMonitor = TunnelNetworkMonitor().also { it.start(this) }
     }
 
@@ -234,12 +238,14 @@ class TunnelVpnService : VpnService() {
     }
 
     private fun disconnect() {
+        Log.i(TAG, "disconnect requested")
         teardown()
         TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Stopped)
         stopSelf()
     }
 
     private fun teardownAndReportStop() {
+        Log.i(TAG, "engine requested stop")
         teardown()
         TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Stopped)
         stopSelf()
@@ -260,6 +266,7 @@ class TunnelVpnService : VpnService() {
 
     /** Android revoked the VPN consent (user toggle, or another VPN took over). */
     override fun onRevoke() {
+        Log.i(TAG, "vpn revoked by system")
         executor?.execute {
             teardown()
             TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Revoked)
@@ -276,6 +283,7 @@ class TunnelVpnService : VpnService() {
         }
         networkMonitor?.stop()
         networkMonitor = null
+        DefaultNetworkMonitor.stop()
         executor?.shutdown()
         executor = null
         super.onDestroy()

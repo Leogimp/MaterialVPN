@@ -2,6 +2,7 @@ package com.materialvpn.core.tunnel.engine
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -9,8 +10,8 @@ import android.os.Process
 import io.nekohasekai.libbox.BridgeOptions
 import io.nekohasekai.libbox.BridgeSession
 import io.nekohasekai.libbox.ConnectionOwner
-import io.nekohasekai.libbox.InterfaceUpdateListener
 import io.nekohasekai.libbox.Libbox
+import io.nekohasekai.libbox.InterfaceUpdateListener
 import io.nekohasekai.libbox.LocalDNSTransport
 import io.nekohasekai.libbox.NetworkInterfaceIterator
 import io.nekohasekai.libbox.PlatformInterface
@@ -36,8 +37,8 @@ internal class AndroidPlatformInterface(
 ) : PlatformInterface {
     private val connectivityManager = context.applicationContext.getSystemService(ConnectivityManager::class.java)
     private val packageManager = context.applicationContext.packageManager
-    private val monitorLock = Any()
-    private val defaultInterfaceMonitors = mutableMapOf<InterfaceUpdateListener, ConnectivityManager.NetworkCallback>()
+
+    @Volatile
     private var myInterfaceName: String? = null
 
     override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
@@ -49,59 +50,40 @@ internal class AndroidPlatformInterface(
     override fun openTun(options: TunOptions): Int = callbacks.openTun(parseTunInfo(options))
 
     override fun getInterfaces(): NetworkInterfaceIterator {
-        val excludedName = synchronized(monitorLock) { myInterfaceName }
+        val manager = connectivityManager
+        val excludedName = myInterfaceName
         val interfaces =
-            JavaNetworkInterface
-                .getNetworkInterfaces()
-                ?.toList()
-                .orEmpty()
-                .filter { it.isUp && !it.isLoopback && it.name != excludedName }
-                .map(::toLibboxInterface)
+            if (manager == null) {
+                emptyList()
+            } else {
+                manager.allNetworks
+                    .mapNotNull { network ->
+                        val linkProperties = manager.getLinkProperties(network)
+                        val capabilities = manager.getNetworkCapabilities(network)
+                        if (linkProperties != null && capabilities != null) {
+                            linkProperties to capabilities
+                        } else {
+                            null
+                        }
+                    }.filter { (linkProperties, _) -> linkProperties.interfaceName != excludedName }
+                    .mapNotNull { (linkProperties, capabilities) ->
+                        toLibboxInterface(linkProperties, capabilities)
+                    }
+            }
         return NetworkInterfaceListIterator(interfaces)
     }
 
+    /** Delegates to the process-wide monitor of the underlying (non-VPN) network. */
     override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
-        val manager = connectivityManager ?: return
-        val callback =
-            object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) {
-                    publishDefaultInterface(listener, network)
-                }
-
-                override fun onLost(network: Network) {
-                    listener.updateDefaultInterface("", 0, false, false)
-                }
-
-                override fun onCapabilitiesChanged(
-                    network: Network,
-                    networkCapabilities: NetworkCapabilities,
-                ) {
-                    publishDefaultInterface(listener, network)
-                }
-            }
-        synchronized(monitorLock) {
-            defaultInterfaceMonitors[listener] = callback
-        }
-        try {
-            manager.registerDefaultNetworkCallback(callback)
-            manager.activeNetwork?.let { publishDefaultInterface(listener, it) }
-        } catch (failure: Exception) {
-            synchronized(monitorLock) { defaultInterfaceMonitors.remove(listener) }
-            throw failure
-        }
+        DefaultNetworkMonitor.setListener(listener)
     }
 
     override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
-        val manager = connectivityManager ?: return
-        val callback =
-            synchronized(monitorLock) {
-                defaultInterfaceMonitors.remove(listener)
-            } ?: return
-        runCatching { manager.unregisterNetworkCallback(callback) }
+        DefaultNetworkMonitor.setListener(null)
     }
 
     override fun registerMyInterface(name: String) {
-        synchronized(monitorLock) { myInterfaceName = name }
+        myInterfaceName = name
     }
 
     override fun clearDNSCache() = Unit
@@ -186,66 +168,71 @@ internal class AndroidPlatformInterface(
 
     override fun createBridge(options: BridgeOptions?): BridgeSession = throw UnsupportedOperationException()
 
-    override fun localDNSTransport(): LocalDNSTransport? = null
+    /** Routes sing-box's `local` DNS transport through the system resolver on the underlay. */
+    override fun localDNSTransport(): LocalDNSTransport = LocalResolver
 
-    private fun publishDefaultInterface(
-        listener: InterfaceUpdateListener,
-        network: Network,
-    ) {
-        val manager = connectivityManager ?: return
-        val linkProperties = manager.getLinkProperties(network)
-        val capabilities = manager.getNetworkCapabilities(network)
-        val name = linkProperties?.interfaceName.orEmpty()
-        val index =
-            name
-                .takeIf { it.isNotEmpty() }
-                ?.let { runCatching { JavaNetworkInterface.getByName(it)?.index }.getOrNull() }
-                ?: 0
-        val expensive = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == false
-        val constrained =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_CONGESTED) == false
-        listener.updateDefaultInterface(name, index, expensive, constrained)
-    }
-
-    private fun toLibboxInterface(networkInterface: JavaNetworkInterface): LibboxNetworkInterface =
-        LibboxNetworkInterface().apply {
-            setIndex(networkInterface.index)
-            setMTU(networkInterface.mtu)
-            setName(networkInterface.name)
+    /**
+     * Ported from sing-box-for-android: interfaces are described from
+     * ConnectivityManager link properties so DNS servers and gateways of the
+     * underlay are visible to the engine (a bare java.net.NetworkInterface
+     * cannot provide them).
+     */
+    private fun toLibboxInterface(
+        linkProperties: LinkProperties,
+        capabilities: NetworkCapabilities,
+    ): LibboxNetworkInterface? {
+        val name = linkProperties.interfaceName.orEmpty()
+        if (name.isEmpty()) return null
+        val javaInterface = JavaNetworkInterface.getByName(name)
+        return LibboxNetworkInterface().apply {
+            setName(name)
+            setIndex(javaInterface?.index ?: 0)
+            javaInterface?.let { self -> runCatching { setMTU(self.mtu) } }
             setAddresses(
                 StringListIterator(
-                    networkInterface.interfaceAddresses.orEmpty().mapNotNull { address ->
+                    linkProperties.linkAddresses.mapNotNull { address ->
                         address.address.hostAddress?.let { hostAddress ->
-                            formatInterfaceAddress(hostAddress, address.networkPrefixLength.toInt())
+                            formatInterfaceAddress(hostAddress, address.prefixLength)
                         }
                     },
                 ),
             )
+            setDNSServer(
+                StringListIterator(
+                    linkProperties.dnsServers.mapNotNull { it.hostAddress },
+                ),
+            )
+            setGateway(
+                StringListIterator(
+                    linkProperties.routes
+                        .filter { it.destination.prefixLength == 0 }
+                        .mapNotNull { it.gateway }
+                        .filterNot { it.isAnyLocalAddress }
+                        .mapNotNull { it.hostAddress },
+                ),
+            )
+            setType(
+                when {
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> Libbox.InterfaceTypeWIFI
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> Libbox.InterfaceTypeCellular
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Libbox.InterfaceTypeEthernet
+                    else -> Libbox.InterfaceTypeOther
+                },
+            )
             setFlags(
                 buildList {
-                    if (networkInterface.isUp) add(FLAG_UP)
-                    if (networkInterface.isLoopback) add(FLAG_LOOPBACK)
-                    if (networkInterface.isPointToPoint) add(FLAG_POINT_TO_POINT)
+                    if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+                        javaInterface?.isUp == true
+                    ) {
+                        add(FLAG_UP)
+                    }
+                    if (javaInterface?.isLoopback == true) add(FLAG_LOOPBACK)
+                    if (javaInterface?.isPointToPoint == true) add(FLAG_POINT_TO_POINT)
                 }.fold(0) { flags, flag -> flags or flag },
             )
-            setType(interfaceType(networkInterface.name))
-            setDNSServer(StringListIterator(emptyList()))
-            setGateway(StringListIterator(emptyList()))
-            setMetered(false)
+            setMetered(!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
         }
-
-    private fun interfaceType(name: String): Int =
-        when {
-            name.startsWith("wlan") -> Libbox.InterfaceTypeWIFI
-            name.startsWith(
-                "rmnet",
-            ) ||
-                name.startsWith("ccmni") ||
-                name.startsWith("pdp") -> Libbox.InterfaceTypeCellular
-            name.startsWith("eth") -> Libbox.InterfaceTypeEthernet
-            else -> Libbox.InterfaceTypeOther
-        }
+    }
 
     private fun parseTunInfo(options: TunOptions): LibboxEngine.TunInfo =
         LibboxEngine.TunInfo(
