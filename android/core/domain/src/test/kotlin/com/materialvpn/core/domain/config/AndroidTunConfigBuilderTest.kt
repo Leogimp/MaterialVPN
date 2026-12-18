@@ -1,6 +1,7 @@
 package com.materialvpn.core.domain.config
 
 import com.materialvpn.core.domain.REALITY_LINK
+import com.materialvpn.core.domain.model.DnsMode
 import com.materialvpn.core.domain.parseProfile
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -27,6 +28,10 @@ class AndroidTunConfigBuilderTest {
         assertEquals(listOf("172.19.0.1/30"), tun.jsonArray("address").map { it.jsonPrimitive.content })
         assertNull(tun["stack"])
         assertTrue(tun.boolean("endpoint_independent_nat"))
+        // Sniffing recovers real destination domains (QUIC reject rule, CDN
+        // correctness for proxied hosts).
+        assertTrue(tun.boolean("sniff"))
+        assertTrue(tun.boolean("sniff_override_destination"))
     }
 
     @Test
@@ -57,7 +62,7 @@ class AndroidTunConfigBuilderTest {
     }
 
     @Test
-    fun dnsUsesRemoteTlsThroughProxyAndLocalDirect() {
+    fun dnsAutoResolvesLocallyFirstWithEncryptedFallbackDefined() {
         val dns = AndroidTunConfigBuilder.buildDns()
         val servers = dns.jsonArray("servers")
         val remote = servers[0].jsonObject
@@ -67,20 +72,72 @@ class AndroidTunConfigBuilderTest {
         val local = servers[1].jsonObject
         assertEquals("local", local.string("type"))
         assertEquals("direct", local.string("detour"))
-        assertEquals("dns-remote", dns.string("final"))
+        // Auto: local resolver first for fast page loads; the encrypted
+        // remote server stays defined for the route's domain resolver.
+        assertEquals("dns-local", dns.string("final"))
         assertEquals("prefer_ipv4", dns.string("strategy"))
     }
 
     @Test
-    fun routeSendsPrivateRangesAndProxyServerDirect() {
+    fun dnsCloudflareResolvesOverTlsThroughProxy() {
+        val dns = AndroidTunConfigBuilder.buildDns(DnsMode.CLOUDFLARE)
+        assertEquals("dns-remote", dns.string("final"))
+    }
+
+    @Test
+    fun dnsCustomUsesValidServerIpsThroughProxy() {
+        val dns = AndroidTunConfigBuilder.buildDns(DnsMode.CUSTOM, "8.8.8.8, bogus.example 9.9.9.9")
+        assertEquals("dns-custom-1", dns.string("final"))
+        val custom =
+            dns.jsonArray("servers").map { it.jsonObject }.filter { it.string("tag").startsWith("dns-custom-") }
+        assertEquals(listOf("dns-custom-1", "dns-custom-2"), custom.map { it.string("tag") })
+        assertEquals(listOf("8.8.8.8", "9.9.9.9"), custom.map { it.string("server") })
+        custom.forEach { server ->
+            assertEquals("udp", server.string("type"))
+            assertEquals("proxy", server.string("detour"))
+        }
+    }
+
+    @Test
+    fun dnsCustomWithoutValidServersFallsBackToAuto() {
+        assertEquals("dns-local", AndroidTunConfigBuilder.buildDns(DnsMode.CUSTOM, "").string("final"))
+        assertEquals(
+            "dns-local",
+            AndroidTunConfigBuilder.buildDns(DnsMode.CUSTOM, "bogus.example").string("final"),
+        )
+    }
+
+    @Test
+    fun customServersKeepOnlyDistinctIpLiterals() {
+        assertEquals(
+            listOf("8.8.8.8", "2606:4700:4700::1111"),
+            AndroidTunConfigBuilder.normalizeCustomServers(" 8.8.8.8, bogus.example;8.8.8.8\t2606:4700:4700::1111\n"),
+        )
+        assertTrue(AndroidTunConfigBuilder.normalizeCustomServers("").isEmpty())
+    }
+
+    @Test
+    fun routeRejectsYouTubeQuicThenSendsPrivateRangesAndProxyServerDirect() {
         val route = AndroidTunConfigBuilder.buildRoute(parseProfile(REALITY_LINK))
         val rules = route.jsonArray("rules")
-        assertEquals("direct", rules[0].jsonObject.string("outbound"))
-        assertTrue(rules[0].jsonObject.boolean("ip_is_private"))
+        // QUIC on YouTube/Google video hosts is rejected so the apps fall
+        // back to the stable proxied TCP path (block outbound is removed in
+        // sing-box 1.13, hence the reject rule action).
+        assertEquals("quic", rules[0].jsonObject.string("protocol"))
+        assertEquals("reject", rules[0].jsonObject.string("action"))
+        assertTrue(
+            rules[0]
+                .jsonObject
+                .jsonArray("domain_suffix")
+                .map { it.jsonPrimitive.content }
+                .contains("googlevideo.com"),
+        )
         assertEquals("direct", rules[1].jsonObject.string("outbound"))
+        assertTrue(rules[1].jsonObject.boolean("ip_is_private"))
+        assertEquals("direct", rules[2].jsonObject.string("outbound"))
         assertEquals(
             listOf("203.0.113.1/32"),
-            rules[1].jsonObject.jsonArray("ip_cidr").map { it.jsonPrimitive.content },
+            rules[2].jsonObject.jsonArray("ip_cidr").map { it.jsonPrimitive.content },
         )
         assertEquals("proxy", route.string("final"))
         assertEquals("dns-remote", route.string("default_domain_resolver"))

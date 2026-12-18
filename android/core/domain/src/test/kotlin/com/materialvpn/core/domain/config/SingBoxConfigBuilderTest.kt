@@ -2,6 +2,7 @@ package com.materialvpn.core.domain.config
 
 import com.materialvpn.core.domain.REALITY_LINK
 import com.materialvpn.core.domain.SAMPLE_SS_LINK
+import com.materialvpn.core.domain.model.DnsMode
 import com.materialvpn.core.domain.parseProfile
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
@@ -72,6 +73,17 @@ class SingBoxConfigBuilderTest {
 
         val withoutSecret = SingBoxConfigBuilder.build(parseProfile(REALITY_LINK), clashApiEndpoint = "127.0.0.1:19090")
         assertTrue(withoutSecret.jsonObject("experimental").jsonObject("clash_api")["secret"] == null)
+    }
+
+    @Test
+    fun dnsModeAndCustomServersArePlumbedIntoConfig() {
+        val custom =
+            SingBoxConfigBuilder
+                .build(parseProfile(REALITY_LINK), dnsMode = DnsMode.CUSTOM, customDnsServers = "8.8.8.8")
+                .jsonObject("dns")
+        assertEquals("dns-custom-1", custom.string("final"))
+        val auto = SingBoxConfigBuilder.build(parseProfile(REALITY_LINK)).jsonObject("dns")
+        assertEquals("dns-local", auto.string("final"))
     }
 
     private fun JsonObject.string(key: String): String = getValue(key).jsonPrimitive.content

@@ -5,7 +5,7 @@
     <!-- Adaptive navigation destinations. -->
     <string name="nav_home">Home</string>
     <string name="nav_configs">Configs</string>
-    <string name="nav_stats">Stats</string>
+    <string name="nav_plans">Plans</string>
     <string name="nav_settings">Settings</string>
 
     <string name="home_config_warning_title">Config may not work</string>

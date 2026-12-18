@@ -53,6 +53,11 @@ class SettingsViewModel(
                             current.copy(
                                 mtuText = if (hasLoaded) current.mtuText else settings.mtu.toString(),
                                 selectedStack = settings.tunStack,
+                                // Like the stack, the mode refreshes from the
+                                // repository; the server list is seeded once so
+                                // an edit in progress is not lost.
+                                selectedDnsMode = settings.dnsMode,
+                                customDnsText = if (hasLoaded) current.customDnsText else settings.customDnsServers,
                                 telemetryEnabled = settings.telemetryEnabled,
                                 selectedThemeColor = settings.themeColor,
                             )
@@ -72,6 +77,8 @@ class SettingsViewModel(
         when (event) {
             is SettingsEvent.MtuChanged -> onMtuChanged(event.value)
             is SettingsEvent.StackChanged -> _state.update { it.copy(selectedStack = event.stack) }
+            is SettingsEvent.DnsModeChanged -> _state.update { it.copy(selectedDnsMode = event.mode) }
+            is SettingsEvent.CustomDnsChanged -> _state.update { it.copy(customDnsText = event.value) }
             is SettingsEvent.TelemetryToggled -> onTelemetryToggled(event.enabled)
             is SettingsEvent.ThemeColorSelected -> onThemeColorSelected(event.color)
             SettingsEvent.Save -> save()
@@ -188,10 +195,17 @@ class SettingsViewModel(
                 // the attribution fingerprint while the UI still displays
                 // the user's values.
                 val repositoryState = settingsRepository.state.value
+                val dnsMode = _state.value.selectedDnsMode
+                val customDnsServers = _state.value.customDnsText
                 val result =
                     if (repositoryState is SettingsDataState.Ready) {
                         settingsRepository.save(
-                            repositoryState.settings.copy(mtu = mtu, tunStack = _state.value.selectedStack),
+                            repositoryState.settings.copy(
+                                mtu = mtu,
+                                tunStack = _state.value.selectedStack,
+                                dnsMode = dnsMode,
+                                customDnsServers = customDnsServers,
+                            ),
                         )
                     } else {
                         // Nothing loaded yet: first ever save, defaults are safe.
@@ -199,6 +213,8 @@ class SettingsViewModel(
                             AppSettings(
                                 mtu = mtu,
                                 tunStack = _state.value.selectedStack,
+                                dnsMode = dnsMode,
+                                customDnsServers = customDnsServers,
                                 themeColor = _state.value.selectedThemeColor,
                             ),
                         )

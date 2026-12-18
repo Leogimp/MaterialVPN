@@ -2,6 +2,7 @@ package com.materialvpn.core.tunnel.engine
 
 import android.content.Intent
 import com.materialvpn.core.domain.model.AppSettings
+import com.materialvpn.core.domain.model.ProfileId
 import com.materialvpn.core.domain.model.TunStack
 import com.materialvpn.core.domain.model.VlessProfile
 import com.materialvpn.core.domain.tunnel.TunnelFailure
@@ -66,6 +67,7 @@ class RealTunnelControllerTest {
     @Before
     fun resetCoordinator() {
         TunnelServiceCoordinator.pendingRequest = null
+        TunnelServiceCoordinator.clearRequest()
         TunnelServiceCoordinator.clearClashClient()
         TunnelServiceCoordinator.clearEvents()
     }
@@ -271,6 +273,62 @@ class RealTunnelControllerTest {
             controller.reset()
             assertEquals(TunnelState.DISCONNECTED, controller.state.value)
         }
+
+    @Test
+    fun externallyInitiatedSessionIsAdopted() =
+        runTest {
+            parkRequest()
+            val controller = createController()
+            TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Connected)
+            advanceUntilIdle()
+            assertEquals(TunnelState.CONNECTED, controller.state.value)
+            val session = controller.session.value
+            assertNotNull(session)
+            assertEquals(SESSION_ID, session?.sessionId)
+            assertEquals(ProfileId(PROFILE_NAME), session?.profileId)
+        }
+
+    @Test
+    fun connectedEventWithoutARetainedRequestIsIgnoredWhileIdle() =
+        runTest {
+            val controller = createController()
+            TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Connected)
+            advanceUntilIdle()
+            assertEquals(TunnelState.DISCONNECTED, controller.state.value)
+            assertNull(controller.session.value)
+        }
+
+    @Test
+    fun adoptedSessionStopsThroughTheNormalPath() =
+        runTest {
+            parkRequest()
+            val controller = createController()
+            TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Connected)
+            advanceUntilIdle()
+            assertEquals(TunnelState.CONNECTED, controller.state.value)
+            launch {
+                controller.stop()
+            }
+            runCurrent()
+            TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Stopped)
+            advanceUntilIdle()
+            assertEquals(TunnelState.DISCONNECTED, controller.state.value)
+            assertNull(controller.session.value)
+            assertNull(TunnelServiceCoordinator.lastRequest)
+            assertTrue(launchedActions.contains(TunnelVpnService.ACTION_DISCONNECT))
+        }
+
+    private fun parkRequest() {
+        TunnelServiceCoordinator.pendingRequest =
+            TunnelServiceCoordinator.StartRequest(
+                sessionId = SESSION_ID,
+                profile = profile(),
+                settings = AppSettings(),
+                clashApiEndpoint = "127.0.0.1:19090",
+                clashApiSecret = "secret",
+            )
+        TunnelServiceCoordinator.consumeRequest()
+    }
 
     private fun profile(): VlessProfile = VlessProfile(name = PROFILE_NAME, host = "vpn.example.com", port = 443)
 

@@ -96,6 +96,13 @@ class RealTunnelController(
 
     private var collectorStarted = false
 
+    init {
+        // Start listening immediately, not on the first start(): the
+        // notification's Connect action can bring a session up without the
+        // controller initiating anything, and that session must be adopted.
+        ensureCollector()
+    }
+
     /** Listen for service events once, on the injected scope. */
     private fun ensureCollector() {
         synchronized(lock) {
@@ -256,6 +263,13 @@ class RealTunnelController(
         synchronized(lock) {
             when (event) {
                 TunnelServiceCoordinator.ServiceEvent.Connected -> {
+                    // A session started outside the controller (notification
+                    // Connect reusing the retained request) must be adopted,
+                    // otherwise the engine runs while the UI stays
+                    // DISCONNECTED. Adoption walks the state machine up to
+                    // CONNECTING; the shared CORE_CONNECTED handling below
+                    // completes it.
+                    adoptExternalSessionLocked()
                     if (_state.value == TunnelState.PREPARING) applyEvent(TunnelEvent.PREPARED)
                     if (applyEvent(TunnelEvent.CORE_CONNECTED) && _state.value == TunnelState.CONNECTED) {
                         publishSession()
@@ -293,6 +307,21 @@ class RealTunnelController(
         stopCompleted?.complete(Unit)
     }
 
+    /**
+     * Caller must hold [lock]. When the service reports a session that this
+     * controller never started (notification-initiated Connect), walk from
+     * DISCONNECTED into CONNECTING and record the session identity so the
+     * usual `Connected` handling can publish it. No-op for controller-owned
+     * starts or when no retained request exists.
+     */
+    private fun adoptExternalSessionLocked() {
+        if (_state.value != TunnelState.DISCONNECTED) return
+        val request = TunnelServiceCoordinator.lastRequest ?: return
+        activeSessionId = request.sessionId
+        activeProfileName = request.profile.name.ifEmpty { request.profile.host }
+        applyEvent(TunnelEvent.START)
+    }
+
     /** Caller must hold [lock]. */
     private fun publishSession() {
         val sessionId = activeSessionId ?: return
@@ -311,6 +340,7 @@ class RealTunnelController(
         activeProfileName = null
         _session.value = null
         TunnelServiceCoordinator.clearClashClient()
+        TunnelServiceCoordinator.clearRequest()
     }
 
     /** Caller cancellation mid-start must restore a safe non-connected state. */

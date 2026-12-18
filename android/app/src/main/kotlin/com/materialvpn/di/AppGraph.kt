@@ -8,8 +8,8 @@ import com.materialvpn.core.tunnel.engine.RealTunnelController
 import com.materialvpn.feature.addconfig.AddConfigViewModel
 import com.materialvpn.feature.configs.ConfigsViewModel
 import com.materialvpn.feature.home.HomeViewModel
+import com.materialvpn.feature.plans.PlansViewModel
 import com.materialvpn.feature.settings.SettingsViewModel
-import com.materialvpn.feature.stats.StatsViewModel
 
 /**
  * Binds application-scope collaborators to the feature ViewModels. Each factory
@@ -47,14 +47,11 @@ class AppGraph(
             }
         }
 
-    val statsViewModelFactory: ViewModelProvider.Factory =
+    val plansViewModelFactory: ViewModelProvider.Factory =
         viewModelFactory {
             initializer {
-                StatsViewModel(
-                    tunnelController = container.tunnelController,
-                    statsSource = container.tunnelStatsSource,
-                    configRepository = container.configRepository,
-                    elapsedTimeClock = SystemElapsedClock,
+                PlansViewModel(
+                    settingsRepository = container.settingsRepository,
                 )
             }
         }

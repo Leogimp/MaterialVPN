@@ -1,5 +1,6 @@
 package com.materialvpn.feature.settings
 
+import com.materialvpn.core.domain.model.DnsMode
 import com.materialvpn.core.domain.model.ThemeColor
 import com.materialvpn.core.domain.model.TunStack
 import com.materialvpn.core.domain.tunnel.TunnelMode
@@ -7,6 +8,8 @@ import com.materialvpn.core.domain.tunnel.TunnelMode
 data class SettingsUiState(
     val mtuText: String = "",
     val selectedStack: TunStack = TunStack.SYSTEM,
+    val selectedDnsMode: DnsMode = DnsMode.AUTO,
+    val customDnsText: String = "",
     val mtuError: Boolean = false,
     val isSaving: Boolean = false,
     val appVersion: String = "",
@@ -25,6 +28,14 @@ sealed interface SettingsEvent {
 
     data class StackChanged(
         val stack: TunStack,
+    ) : SettingsEvent
+
+    data class DnsModeChanged(
+        val mode: DnsMode,
+    ) : SettingsEvent
+
+    data class CustomDnsChanged(
+        val value: String,
     ) : SettingsEvent
 
     /** Opt-in beta feedback ("Protelemetry"); saved immediately. */
