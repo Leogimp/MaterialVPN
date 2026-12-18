@@ -1,5 +1,7 @@
 package com.materialvpn.ui.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -66,6 +68,14 @@ fun MaterialVpnNavHost(
         navController = navController,
         startDestination = TopLevelDestination.HOME.route,
         modifier = modifier,
+        // Navigation Compose defaults to a 700ms cross-fade; switch pages
+        // instantly instead. These NavHost-level defaults apply to every
+        // destination (top-level and modal) for both push and pop.
+        enterTransition = { EnterTransition.None },
+        exitTransition = { ExitTransition.None },
+        popEnterTransition = { EnterTransition.None },
+        popExitTransition = { ExitTransition.None },
+        sizeTransform = null,
     ) {
         composable(TopLevelDestination.HOME.route) {
             Box(
