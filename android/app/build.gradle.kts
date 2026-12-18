@@ -66,14 +66,14 @@ android {
         }
     }
 
-    // Release distribution builds per-ABI APKs (arm64-v8a, armeabi-v7a) via
-    // `-PabiSplits` with no universal APK; day-to-day CI builds stay unsplit
-    // so the debug artifact name remains stable.
+    // Release distribution builds the arm64-v8a APK via `-PabiSplits`
+    // (32-bit armeabi-v7a was dropped) with no universal APK; day-to-day CI
+    // builds stay unsplit so the debug artifact name remains stable.
     splits {
         abi {
             isEnable = providers.gradleProperty("abiSplits").isPresent
             reset()
-            include("arm64-v8a", "armeabi-v7a")
+            include("arm64-v8a")
             isUniversalApk = false
         }
     }

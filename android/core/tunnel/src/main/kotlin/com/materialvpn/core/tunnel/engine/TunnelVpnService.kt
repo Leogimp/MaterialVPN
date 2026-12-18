@@ -166,6 +166,12 @@ class TunnelVpnService : VpnService() {
     ) {
         val cause = failure?.javaClass?.name ?: "none"
         Log.e(TAG, "$detail ($cause)")
+        // Chain causes so the real libbox error is visible in logcat.
+        var current = failure
+        while (current != null) {
+            Log.e(TAG, "  caused by: ${current.javaClass.name}: ${current.message}")
+            current = current.cause
+        }
         teardown()
         TunnelServiceCoordinator.publish(
             TunnelServiceCoordinator.ServiceEvent.Failed(detail, failure?.javaClass?.name),

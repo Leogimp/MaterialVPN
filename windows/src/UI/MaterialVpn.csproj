@@ -34,5 +34,8 @@
     <None Include="..\..\assets\x86\wintun.dll" CopyToOutputDirectory="PreserveNewest" Link="wintun.dll" Condition="'$(RuntimeIdentifier)' == 'win-x86'" />
     <None Include="..\..\assets\sing-box.exe" CopyToOutputDirectory="PreserveNewest" Link="sing-box.exe" Condition="'$(RuntimeIdentifier)' != 'win-x86'" />
     <None Include="..\..\assets\wintun.dll" CopyToOutputDirectory="PreserveNewest" Link="wintun.dll" Condition="'$(RuntimeIdentifier)' != 'win-x86'" />
+    <!-- The sing-box-lx core loads libcronet.dll from its own directory for the
+         naive outbound; ship it so any future naive node works out of the box. -->
+    <None Include="..\..\assets\libcronet.dll" CopyToOutputDirectory="PreserveNewest" Link="libcronet.dll" Condition="'$(RuntimeIdentifier)' != 'win-x86'" />
   </ItemGroup>
 </Project>
