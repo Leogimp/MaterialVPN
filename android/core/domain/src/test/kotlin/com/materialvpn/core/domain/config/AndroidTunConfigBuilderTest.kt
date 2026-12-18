@@ -28,10 +28,10 @@ class AndroidTunConfigBuilderTest {
         assertEquals(listOf("172.19.0.1/30"), tun.jsonArray("address").map { it.jsonPrimitive.content })
         assertNull(tun["stack"])
         assertTrue(tun.boolean("endpoint_independent_nat"))
-        // Sniffing recovers real destination domains (QUIC reject rule, CDN
-        // correctness for proxied hosts).
-        assertTrue(tun.boolean("sniff"))
-        assertTrue(tun.boolean("sniff_override_destination"))
+        // Legacy inbound sniff fields were removed in sing-box 1.13; sniffing
+        // is now a route rule action instead.
+        assertNull(tun["sniff"])
+        assertNull(tun["sniff_override_destination"])
     }
 
     @Test
@@ -120,24 +120,26 @@ class AndroidTunConfigBuilderTest {
     fun routeRejectsYouTubeQuicThenSendsPrivateRangesAndProxyServerDirect() {
         val route = AndroidTunConfigBuilder.buildRoute(parseProfile(REALITY_LINK))
         val rules = route.jsonArray("rules")
+        assertEquals("sniff", rules[0].jsonObject.string("action"))
+        assertEquals("tun-in", rules[0].jsonObject.string("inbound"))
         // QUIC on YouTube/Google video hosts is rejected so the apps fall
         // back to the stable proxied TCP path (block outbound is removed in
         // sing-box 1.13, hence the reject rule action).
-        assertEquals("quic", rules[0].jsonObject.string("protocol"))
-        assertEquals("reject", rules[0].jsonObject.string("action"))
+        assertEquals("quic", rules[1].jsonObject.string("protocol"))
+        assertEquals("reject", rules[1].jsonObject.string("action"))
         assertTrue(
-            rules[0]
+            rules[1]
                 .jsonObject
                 .jsonArray("domain_suffix")
                 .map { it.jsonPrimitive.content }
                 .contains("googlevideo.com"),
         )
-        assertEquals("direct", rules[1].jsonObject.string("outbound"))
-        assertTrue(rules[1].jsonObject.boolean("ip_is_private"))
         assertEquals("direct", rules[2].jsonObject.string("outbound"))
+        assertTrue(rules[2].jsonObject.boolean("ip_is_private"))
+        assertEquals("direct", rules[3].jsonObject.string("outbound"))
         assertEquals(
             listOf("203.0.113.1/32"),
-            rules[2].jsonObject.jsonArray("ip_cidr").map { it.jsonPrimitive.content },
+            rules[3].jsonObject.jsonArray("ip_cidr").map { it.jsonPrimitive.content },
         )
         assertEquals("proxy", route.string("final"))
         assertEquals("dns-remote", route.string("default_domain_resolver"))
