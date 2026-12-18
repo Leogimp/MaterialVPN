@@ -24,6 +24,9 @@ import com.materialvpn.feature.addconfig.AddConfigViewModel
 import com.materialvpn.feature.configs.ConfigsRoute
 import com.materialvpn.feature.home.HomeRoute
 import com.materialvpn.feature.plans.PlansRoute
+import com.materialvpn.feature.plans.SubscriptionDetailsEffect
+import com.materialvpn.feature.plans.SubscriptionDetailsScreen
+import com.materialvpn.feature.plans.SubscriptionDetailsViewModel
 import com.materialvpn.feature.qr.QrScannerRoute
 import com.materialvpn.feature.settings.SettingsRoute
 
@@ -92,7 +95,14 @@ fun MaterialVpnNavHost(
             )
         }
         composable(TopLevelDestination.PLANS.route) {
-            PlansRoute(viewModel = viewModel(factory = appGraph.plansViewModelFactory))
+            PlansRoute(
+                viewModel = viewModel(factory = appGraph.plansViewModelFactory),
+                onOpenSubscriptionDetails = {
+                    navController.navigate(ModalDestination.SUBSCRIPTION_DETAILS.route) {
+                        launchSingleTop = true
+                    }
+                },
+            )
         }
         composable(TopLevelDestination.SETTINGS.route) {
             val metadata = rememberAppMetadata()
@@ -118,6 +128,9 @@ fun MaterialVpnNavHost(
         }
         composable(ModalDestination.QR_SCANNER.route) {
             QrScannerDestination(navController = navController)
+        }
+        composable(ModalDestination.SUBSCRIPTION_DETAILS.route) {
+            SubscriptionDetailsDestination(navController = navController, appGraph = appGraph)
         }
     }
 }
@@ -197,6 +210,35 @@ private fun QrScannerDestination(navController: NavHostController) {
             },
             onCancel = { navController.popBackStack() },
         )
+    }
+}
+
+@Composable
+private fun SubscriptionDetailsDestination(
+    navController: NavHostController,
+    appGraph: AppGraph,
+) {
+    val viewModel: SubscriptionDetailsViewModel =
+        viewModel(factory = appGraph.subscriptionDetailsViewModelFactory)
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // Back navigation fires from the screen itself (back icon or after the
+    // subscription is cancelled and the page becomes unavailable).
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                SubscriptionDetailsEffect.Close -> navController.popBackStack()
+            }
+        }
+    }
+
+    Box(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .systemBarsPadding(),
+    ) {
+        SubscriptionDetailsScreen(state = state, onEvent = viewModel::onEvent)
     }
 }
 

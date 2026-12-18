@@ -12,4 +12,25 @@
     <string name="plans_checkout_body">Demo checkout. No card is charged and the plan activates immediately.</string>
     <string name="plans_checkout_confirm">Confirm &amp; pay</string>
     <string name="plans_checkout_cancel">Cancel</string>
+
+    <!-- Subscription details page (tapping the current-plan card) -->
+    <string name="plans_details_title">Subscription</string>
+    <string name="plans_details_back">Back</string>
+    <string name="plans_details_view_usage">View usage</string>
+    <string name="plans_action_upgrade">Upgrade</string>
+    <string name="plans_action_downgrade">Downgrade</string>
+    <string name="plans_action_current">Current plan</string>
+    <string name="plans_details_used_this_month">used this month</string>
+    <string name="plans_details_remaining">%1$s left this month</string>
+    <string name="plans_details_allowance">%1$s plan · %2$s monthly allowance</string>
+    <string name="plans_details_ring_a11y">%1$s of %2$s used this month</string>
+    <string name="plans_details_payment_history">Payment history</string>
+    <string name="plans_details_no_payments">No payments yet.</string>
+    <string name="plans_details_download_invoice">Download last invoice</string>
+    <string name="plans_details_cancel_button">Cancel subscription</string>
+    <string name="plans_details_cancel_title">Cancel subscription?</string>
+    <string name="plans_details_cancel_body">Your %1$s plan stays active until the end of the current billing period. After it ends, the VPN stops working until you subscribe again.\n\nThis is a demo — nothing is actually charged.</string>
+    <string name="plans_details_cancel_confirm">Cancel subscription</string>
+    <string name="plans_details_cancel_keep">Keep plan</string>
+    <string name="plans_details_footnote">Usage and payments are demo data. Cancel anytime.</string>
 </resources>

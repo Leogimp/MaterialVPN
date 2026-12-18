@@ -9,4 +9,5 @@ enum class ModalDestination(
 ) {
     ADD_CONFIG(route = "add_config"),
     QR_SCANNER(route = "qr_scanner"),
+    SUBSCRIPTION_DETAILS(route = "subscription_details"),
 }

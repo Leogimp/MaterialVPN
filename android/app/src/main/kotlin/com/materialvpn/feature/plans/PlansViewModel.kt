@@ -33,15 +33,43 @@ data class PlansUiState(
     val selectedTierIsCurrentPlan: Boolean
         get() = selectedTierId != null && selectedTierId == activePlanId
 
-    /** "Subscribe to Expressive · $12.99 /mo" style CTA label. */
+    /**
+     * How the CTA for a tier is framed relative to the active plan: upgrading
+     * or downgrading when subscribed, plain subscribing otherwise.
+     */
+    fun actionFor(tierId: String): PlanTierAction {
+        if (!isSubscribed) return PlanTierAction.SUBSCRIBE
+        val activeIndex = tiers.indexOfFirst { it.id == activePlanId }
+        val index = tiers.indexOfFirst { it.id == tierId }
+        if (activeIndex < 0 || index < 0) return PlanTierAction.SUBSCRIBE
+        if (index == activeIndex) return PlanTierAction.CURRENT
+        return if (index > activeIndex) PlanTierAction.UPGRADE else PlanTierAction.DOWNGRADE
+    }
+
+    private fun selectedTierAction(): PlanTierAction =
+        selectedTier?.let { actionFor(it.id) } ?: PlanTierAction.SUBSCRIBE
+
+    /** "Upgrade to Expressive · $12.99 /mo" style CTA label. */
     val ctaLabel: String
         get() {
             val tier = selectedTier ?: return "Choose a plan"
-            if (selectedTierIsCurrentPlan) return "Current plan"
             val unit = if (yearly) "/yr" else "/mo"
             val price = if (yearly) tier.yearlyPriceText else tier.monthlyPriceText
-            return "Subscribe to ${tier.name} · $price $unit"
+            return when (selectedTierAction()) {
+                PlanTierAction.CURRENT -> "Current plan"
+                PlanTierAction.UPGRADE -> "Upgrade to ${tier.name} · $price $unit"
+                PlanTierAction.DOWNGRADE -> "Downgrade to ${tier.name} · $price $unit"
+                PlanTierAction.SUBSCRIBE -> "Subscribe to ${tier.name} · $price $unit"
+            }
         }
+}
+
+/** CTA framing of a tier relative to the user's active plan. */
+enum class PlanTierAction {
+    CURRENT,
+    UPGRADE,
+    DOWNGRADE,
+    SUBSCRIBE,
 }
 
 sealed interface PlansEvent {
@@ -58,6 +86,9 @@ sealed interface PlansEvent {
     data object CloseCheckout : PlansEvent
 
     data object ConfirmPurchase : PlansEvent
+
+    /** Opens the subscription-details page (current-plan card tap). */
+    data object OpenSubscriptionDetails : PlansEvent
 }
 
 /**
@@ -101,6 +132,7 @@ class PlansViewModel(
         when (event) {
             is PlansEvent.SelectTier -> _state.value = _state.value.copy(selectedTierId = event.tierId)
             is PlansEvent.SetYearly -> _state.value = _state.value.copy(yearly = event.yearly)
+            PlansEvent.OpenSubscriptionDetails -> Unit // Navigation side effect, handled by the route.
             PlansEvent.OpenCheckout -> {
                 val state = _state.value
                 if (state.selectedTier == null || state.selectedTierIsCurrentPlan) return

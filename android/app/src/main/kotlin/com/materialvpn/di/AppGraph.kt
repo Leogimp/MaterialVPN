@@ -8,6 +8,7 @@ import com.materialvpn.feature.addconfig.AddConfigViewModel
 import com.materialvpn.feature.configs.ConfigsViewModel
 import com.materialvpn.feature.home.HomeViewModel
 import com.materialvpn.feature.plans.PlansViewModel
+import com.materialvpn.feature.plans.SubscriptionDetailsViewModel
 import com.materialvpn.feature.settings.SettingsViewModel
 
 /**
@@ -50,6 +51,15 @@ class AppGraph(
         viewModelFactory {
             initializer {
                 PlansViewModel(
+                    settingsRepository = container.settingsRepository,
+                )
+            }
+        }
+
+    val subscriptionDetailsViewModelFactory: ViewModelProvider.Factory =
+        viewModelFactory {
+            initializer {
+                SubscriptionDetailsViewModel(
                     settingsRepository = container.settingsRepository,
                 )
             }

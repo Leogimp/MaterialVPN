@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Subscriptions
@@ -39,6 +41,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +72,7 @@ fun PlansScreen(
     state: PlansUiState,
     onEvent: (PlansEvent) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSubscriptionDetails: () -> Unit = {},
 ) {
     VpnScaffold(
         modifier = modifier,
@@ -83,7 +88,7 @@ fun PlansScreen(
                     .padding(horizontal = Dimens.ScreenHorizontalPadding),
             verticalArrangement = Arrangement.spacedBy(Dimens.CardGap),
         ) {
-            ActivePlanCard(state = state)
+            ActivePlanCard(state = state, onOpenSubscriptionDetails = onOpenSubscriptionDetails)
             BillingToggle(state = state, onEvent = onEvent)
             state.tiers.forEach { tier ->
                 TierCard(
@@ -91,6 +96,7 @@ fun PlansScreen(
                     selected = tier.id == state.selectedTierId,
                     yearly = state.yearly,
                     isCurrentPlan = state.isSubscribed && tier.id == state.activePlanId,
+                    action = state.actionFor(tier.id),
                     onEvent = onEvent,
                 )
             }
@@ -107,10 +113,18 @@ fun PlansScreen(
     }
 }
 
-/** Current plan status card: purple tile when subscribed, neutral otherwise. */
+/** Current plan status card: purple tile when subscribed, neutral otherwise.
+ * Subscribers can tap it to open the subscription-details page (usage ring,
+ * payment history, cancellation). */
 @Composable
-private fun ActivePlanCard(state: PlansUiState) {
-    VpnCard(modifier = Modifier.fillMaxWidth()) {
+private fun ActivePlanCard(
+    state: PlansUiState,
+    onOpenSubscriptionDetails: () -> Unit,
+) {
+    VpnCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = if (state.isSubscribed) onOpenSubscriptionDetails else null,
+    ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(Dimens.InlineGap + 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -137,7 +151,7 @@ private fun ActivePlanCard(state: PlansUiState) {
                     modifier = Modifier.padding(Dimens.InlineGap + 4.dp),
                 )
             }
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.plans_current_plan),
                     style = MaterialTheme.typography.labelLarge,
@@ -154,6 +168,13 @@ private fun ActivePlanCard(state: PlansUiState) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (state.isSubscribed) {
+                Text(
+                    text = stringResource(R.string.plans_details_view_usage),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         }
@@ -202,6 +223,7 @@ private fun TierCard(
     selected: Boolean,
     yearly: Boolean,
     isCurrentPlan: Boolean,
+    action: PlanTierAction,
     onEvent: (PlansEvent) -> Unit,
 ) {
     val shape = MaterialTheme.shapes.large
@@ -253,6 +275,32 @@ private fun TierCard(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
+                }
+                // Relative to the active plan: buy buttons frame the tier as an
+                // upgrade or downgrade once the user already has a plan.
+                when (action) {
+                    PlanTierAction.UPGRADE ->
+                        TierActionChip(
+                            label = stringResource(R.string.plans_action_upgrade),
+                            icon = Icons.Rounded.ArrowUpward,
+                            container = MaterialTheme.colorScheme.primaryContainer,
+                            content = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    PlanTierAction.DOWNGRADE ->
+                        TierActionChip(
+                            label = stringResource(R.string.plans_action_downgrade),
+                            icon = Icons.Rounded.ArrowDownward,
+                            container = MaterialTheme.colorScheme.secondaryContainer,
+                            content = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    PlanTierAction.CURRENT ->
+                        TierActionChip(
+                            label = stringResource(R.string.plans_action_current),
+                            icon = Icons.Rounded.Check,
+                            container = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            content = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    PlanTierAction.SUBSCRIBE -> Unit
                 }
             }
             Text(
@@ -328,6 +376,40 @@ private fun TierCard(
     }
 }
 
+/** Small pill next to a tier name framing the buy action: upgrade, downgrade or current. */
+@Composable
+private fun TierActionChip(
+    label: String,
+    icon: ImageVector,
+    container: Color,
+    content: Color,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = container,
+        modifier = Modifier.padding(start = Dimens.InlineGap),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = content,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+    }
+}
+
 /** Flag + city pill; the country and its description are exposed to a11y. */
 @Composable
 private fun LocationChip(location: TierLocation) {
@@ -389,6 +471,12 @@ private fun CheckoutDialog(
     val unit = if (state.yearly) "/yr" else "/mo"
     val price = if (state.yearly) tier.yearlyPriceText else tier.monthlyPriceText
     val cadence = if (state.yearly) "every year" else "every month"
+    val actionLabel =
+        when (state.actionFor(tier.id)) {
+            PlanTierAction.UPGRADE -> "upgrade to"
+            PlanTierAction.DOWNGRADE -> "downgrade to"
+            else -> "purchase"
+        }
     AlertDialog(
         onDismissRequest = { onEvent(PlansEvent.CloseCheckout) },
         icon = { Icon(imageVector = Icons.Rounded.Subscriptions, contentDescription = null) },
@@ -398,6 +486,7 @@ private fun CheckoutDialog(
                 text =
                     "${tier.name} · ${if (state.yearly) "yearly" else "monthly"} plan\n" +
                         "$price $unit — billed $cadence.\n\n" +
+                        "You will $actionLabel the ${tier.name} plan right away. " +
                         stringResource(R.string.plans_checkout_body),
             )
         },
