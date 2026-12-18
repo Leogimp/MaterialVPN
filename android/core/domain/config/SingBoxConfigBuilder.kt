@@ -1,5 +1,6 @@
 package com.materialvpn.core.domain.config
 
+import com.materialvpn.core.domain.model.DnsMode
 import com.materialvpn.core.domain.model.VlessProfile
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -23,11 +24,13 @@ object SingBoxConfigBuilder {
         mtu: Int = AndroidTunConfigBuilder.DEFAULT_MTU,
         includeIPv6: Boolean = false,
         legacyStack: String? = null,
+        dnsMode: DnsMode = DnsMode.AUTO,
+        customDnsServers: String = "",
         clashApiEndpoint: String? = null,
         clashApiSecret: String? = null,
     ): JsonObject = buildJsonObject {
         putJsonObject("log") { put("level", "warn") }
-        put("dns", AndroidTunConfigBuilder.buildDns())
+        put("dns", AndroidTunConfigBuilder.buildDns(dnsMode, customDnsServers))
         putJsonArray("inbounds") { add(AndroidTunConfigBuilder.build(mtu, includeIPv6, legacyStack)) }
         put("outbounds", OutboundConfigBuilder.buildOutbounds(profile))
         put("route", AndroidTunConfigBuilder.buildRoute(profile))

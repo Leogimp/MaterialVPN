@@ -9,6 +9,24 @@ enum class TunStack {
 }
 
 /**
+ * DNS resolution strategy for the tunneled traffic.
+ *
+ * [AUTO] queries the local network resolver first (fastest page loads) and
+ * keeps the encrypted Cloudflare resolver as the engine's bootstrap resolver.
+ * Proxied connections still carry the sniffed hostname, so the proxy server
+ * resolves the destination remotely and CDN/geo selection stays correct.
+ * [CLOUDFLARE] resolves everything over DNS-over-TLS to 1.1.1.1 through the
+ * tunnel: encrypted and hijack-proof, slightly slower first loads.
+ * [CUSTOM] resolves over user-specified DNS server IP addresses, dialed
+ * through the tunnel so plain-UDP DNS is never sent to the underlay.
+ */
+enum class DnsMode {
+    AUTO,
+    CLOUDFLARE,
+    CUSTOM,
+}
+
+/**
  * App accent/theme color selection. [DYNAMIC] follows the system Material You
  * palette on Android 12+ and falls back to the brand purple on older devices.
  * The rest are fixed Material seed colors; [PURPLE] preserves the original
@@ -44,6 +62,14 @@ data class AppSettings(
     val telemetryFingerprint: String = UUID.randomUUID().toString(),
     /** User-selected app accent color. Default follows system dynamic color. */
     val themeColor: ThemeColor = ThemeColor.DYNAMIC,
+    /** DNS resolution strategy for tunneled traffic. */
+    val dnsMode: DnsMode = DnsMode.AUTO,
+    /**
+     * Comma/space separated DNS server IP addresses; only used when
+     * [dnsMode] is [DnsMode.CUSTOM]. Invalid entries are ignored, and an
+     * empty list falls back to [DnsMode.AUTO] behavior in the engine config.
+     */
+    val customDnsServers: String = "",
 ) {
     companion object {
         const val DEFAULT_TELEMETRY_ENDPOINT = "https://telem.localcon.space"

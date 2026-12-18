@@ -111,6 +111,8 @@ class TunnelVpnService : VpnService() {
                         mtu = request.settings.mtu,
                         includeIPv6 = false,
                         legacyStack = request.settings.tunStack.legacyName(),
+                        dnsMode = request.settings.dnsMode,
+                        customDnsServers = request.settings.customDnsServers,
                         clashApiEndpoint = request.clashApiEndpoint,
                         clashApiSecret = request.clashApiSecret,
                     ).toString()

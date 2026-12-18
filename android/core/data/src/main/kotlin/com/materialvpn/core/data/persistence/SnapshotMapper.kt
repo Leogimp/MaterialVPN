@@ -33,6 +33,8 @@ fun AppDataSnapshot.toSettings(): AppSettings =
         telemetryToken = settings.telemetryToken,
         telemetryFingerprint = settings.telemetryFingerprint,
         themeColor = settings.themeColor.toSnapshotThemeColor(),
+        dnsMode = settings.dnsMode.toSnapshotDnsMode(),
+        customDnsServers = settings.customDnsServers,
     )
 
 fun buildSnapshot(
@@ -54,6 +56,8 @@ fun buildSnapshot(
                 telemetryToken = settings.telemetryToken,
                 telemetryFingerprint = settings.telemetryFingerprint,
                 themeColor = settings.themeColor.name,
+                dnsMode = settings.dnsMode.name,
+                customDnsServers = settings.customDnsServers,
             ),
     )
 

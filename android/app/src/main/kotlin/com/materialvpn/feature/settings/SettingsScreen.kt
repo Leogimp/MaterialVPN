@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.materialvpn.R
+import com.materialvpn.core.domain.model.DnsMode
 import com.materialvpn.core.domain.model.ThemeColor
 import com.materialvpn.core.domain.model.TunStack
 import com.materialvpn.ui.components.VpnCard
@@ -85,6 +86,7 @@ fun SettingsScreen(
                 )
                 MtuField(state = state, onEvent = onEvent)
                 StackSelector(state = state, onEvent = onEvent)
+                DnsSelector(state = state, onEvent = onEvent)
                 SaveButton(state = state, onEvent = onEvent)
             }
             AppearanceCard(state = state, onEvent = onEvent)
@@ -147,6 +149,44 @@ private fun StackSelector(
                 label = { Text(stackLabel(stack)) },
             )
         }
+    }
+}
+
+/**
+ * DNS resolution mode: Auto (local resolver first, encrypted fallback),
+ * Cloudflare (DNS-over-TLS through the tunnel) or Custom (user server IPs).
+ * Follows the Save button like MTU and the TUN stack.
+ */
+@Composable
+private fun DnsSelector(
+    state: SettingsUiState,
+    onEvent: (SettingsEvent) -> Unit,
+) {
+    Text(
+        text = stringResource(R.string.settings_dns_label),
+        style = MaterialTheme.typography.labelLarge,
+    )
+    val modes = DnsMode.entries
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        modes.forEachIndexed { index, mode ->
+            SegmentedButton(
+                selected = state.selectedDnsMode == mode,
+                onClick = { onEvent(SettingsEvent.DnsModeChanged(mode)) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
+                label = { Text(dnsModeLabel(mode)) },
+            )
+        }
+    }
+    if (state.selectedDnsMode == DnsMode.CUSTOM) {
+        TextField(
+            value = state.customDnsText,
+            onValueChange = { value -> onEvent(SettingsEvent.CustomDnsChanged(value)) },
+            label = { Text(stringResource(R.string.settings_dns_custom_label)) },
+            supportingText = { Text(stringResource(R.string.settings_dns_custom_hint)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -430,6 +470,14 @@ private fun stackLabel(stack: TunStack): String =
         TunStack.SYSTEM -> stringResource(R.string.settings_stack_system)
         TunStack.GVISOR -> stringResource(R.string.settings_stack_gvisor)
         TunStack.MIXED -> stringResource(R.string.settings_stack_mixed)
+    }
+
+@Composable
+private fun dnsModeLabel(mode: DnsMode): String =
+    when (mode) {
+        DnsMode.AUTO -> stringResource(R.string.settings_dns_auto)
+        DnsMode.CLOUDFLARE -> stringResource(R.string.settings_dns_cloudflare)
+        DnsMode.CUSTOM -> stringResource(R.string.settings_dns_custom)
     }
 
 @Composable
