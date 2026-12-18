@@ -8,6 +8,12 @@
     <string name="settings_stack_system">system</string>
     <string name="settings_stack_gvisor">gvisor</string>
     <string name="settings_stack_mixed">mixed</string>
+    <string name="settings_dns_label">DNS</string>
+    <string name="settings_dns_auto">Auto</string>
+    <string name="settings_dns_cloudflare">Cloudflare</string>
+    <string name="settings_dns_custom">Custom</string>
+    <string name="settings_dns_custom_label">Custom DNS servers</string>
+    <string name="settings_dns_custom_hint">Server IP addresses, comma separated. Invalid entries are ignored; empty falls back to Auto.</string>
     <string name="settings_save">Save</string>
     <string name="settings_saving">Saving…</string>
     <string name="settings_saved">Settings saved. They apply on the next connection.</string>

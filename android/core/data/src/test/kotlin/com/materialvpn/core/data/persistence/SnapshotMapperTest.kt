@@ -120,6 +120,33 @@ class SnapshotMapperTest {
     }
 
     @Test
+    fun dnsSettingsRoundTripThroughSnapshot() {
+        val settings =
+            com.materialvpn.core.domain.model
+                .AppSettings(
+                    dnsMode = com.materialvpn.core.domain.model.DnsMode.CUSTOM,
+                    customDnsServers = "8.8.8.8, 1.0.0.1",
+                )
+
+        val snapshot = buildSnapshot(ConfigLibrary(), settings)
+        val json = Json.encodeToString(AppDataSnapshot.serializer(), snapshot)
+        val decoded = Json.decodeFromString(AppDataSnapshot.serializer(), json)
+
+        assertEquals(settings, decoded.toSettings())
+        assertEquals("CUSTOM", decoded.settings.dnsMode)
+        assertEquals("8.8.8.8, 1.0.0.1", decoded.settings.customDnsServers)
+    }
+
+    @Test
+    fun unknownDnsModeFallsBackToAuto() {
+        val snapshot = AppDataSnapshot(settings = SnapshotSettings(dnsMode = "NEON"))
+        assertEquals(
+            com.materialvpn.core.domain.model.DnsMode.AUTO,
+            snapshot.toSettings().dnsMode,
+        )
+    }
+
+    @Test
     fun manualGroupNeverPersistsUrl() {
         val group =
             ConfigGroup(

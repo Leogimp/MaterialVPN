@@ -13,6 +13,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * so the start request and the per-run Clash API client are parked here for
  * the duration of one start call. Everything lives only in memory and is
  * cleared as soon as the request is consumed or superseded.
+ *
+ * The consumed request is additionally retained as [lastRequest] for as long
+ * as that session lives, so the tunnel notification's Connect action can
+ * reconnect a silently-died engine with the exact same credentials. It is
+ * cleared by every teardown path; after a stop no secrets are retained.
  */
 object TunnelServiceCoordinator {
     data class StartRequest(
@@ -44,6 +49,15 @@ object TunnelServiceCoordinator {
     @Volatile
     var pendingRequest: StartRequest? = null
 
+    /**
+     * The request behind the current (or most recent) session, retained for
+     * the tunnel notification's Connect action; null while idle. Set when a
+     * pending request is consumed, cleared on teardown.
+     */
+    @Volatile
+    var lastRequest: StartRequest? = null
+        private set
+
     @Volatile
     var activeClashClient: ClashApiClient? = null
         private set
@@ -60,7 +74,13 @@ object TunnelServiceCoordinator {
     fun consumeRequest(): StartRequest? {
         val request = pendingRequest
         pendingRequest = null
+        if (request != null) lastRequest = request
         return request
+    }
+
+    /** Drops the retained session request; called by every teardown path. */
+    fun clearRequest() {
+        lastRequest = null
     }
 
     fun publish(event: ServiceEvent) {

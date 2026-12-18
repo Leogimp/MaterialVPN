@@ -3,6 +3,7 @@ package com.materialvpn.core.tunnel.engine
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.VpnService
@@ -26,7 +27,9 @@ import java.util.concurrent.Executors
  * - probes the Clash API for readiness (20×500 ms, like Windows) before
  *   publishing `Connected` to [RealTunnelController];
  * - rebinds the engine after default-network changes via [TunnelNetworkMonitor];
- * - tears the engine down on stop, engine-requested stop, or revocation.
+ * - tears the engine down on stop, engine-requested stop, or revocation;
+ * - exposes Connect/Disconnect/Hide actions on the foreground notification,
+ *   where Hide detaches the shade entry without stopping the tunnel.
  *
  * Secrets travel only through [TunnelServiceCoordinator] memory and the
  * engine; nothing is logged.
@@ -39,6 +42,18 @@ class TunnelVpnService : VpnService() {
 
     @Volatile
     private var connecting = false
+
+    /** Tunnel readiness, mirrored into the notification body. */
+    @Volatile
+    private var connected = false
+
+    /**
+     * True once the user tapped Hide: the notification is detached from the
+     * foreground state (the tunnel keeps running) and must not be re-posted
+     * by later updates until the next session starts.
+     */
+    @Volatile
+    private var notificationHidden = false
 
     override fun onCreate() {
         super.onCreate()
@@ -54,9 +69,23 @@ class TunnelVpnService : VpnService() {
     ): Int {
         when (intent?.action) {
             ACTION_CONNECT -> {
-                val request = TunnelServiceCoordinator.consumeRequest()
+                // Connect tapped while a session is already starting or live:
+                // keep the running session, just refresh the shade entry.
+                if (connecting || engine?.isRunning() == true) {
+                    updateNotification()
+                    return START_NOT_STICKY
+                }
+                val request =
+                    TunnelServiceCoordinator.consumeRequest()
+                        // Notification-initiated reconnect of a silently-died
+                        // engine reuses the retained session request.
+                        ?: TunnelServiceCoordinator.lastRequest
                 if (request == null) {
-                    fail("missing connect request", null)
+                    // No app-initiated start is pending and no session is
+                    // retained (e.g. a stale shade entry after teardown).
+                    // Nothing to start; the PendingIntent targets startService,
+                    // so there is no startForeground obligation here.
+                    Log.i(TAG, "connect requested without a start request")
                     return START_NOT_STICKY
                 }
                 try {
@@ -73,6 +102,7 @@ class TunnelVpnService : VpnService() {
                 }
             }
             ACTION_DISCONNECT -> executor?.execute(::disconnect)
+            ACTION_HIDE -> hideNotification()
             else -> stopSelf()
         }
         // Not sticky: a killed tunnel must come back as DISCONNECTED, not
@@ -111,6 +141,8 @@ class TunnelVpnService : VpnService() {
                         mtu = request.settings.mtu,
                         includeIPv6 = false,
                         legacyStack = request.settings.tunStack.legacyName(),
+                        dnsMode = request.settings.dnsMode,
+                        customDnsServers = request.settings.customDnsServers,
                         clashApiEndpoint = request.clashApiEndpoint,
                         clashApiSecret = request.clashApiSecret,
                     ).toString()
@@ -153,7 +185,9 @@ class TunnelVpnService : VpnService() {
             }
             TunnelServiceCoordinator.registerClashClient(request.clashApiEndpoint, request.clashApiSecret)
             connecting = false
+            connected = true
             Log.i(TAG, "tunnel ready after $probes probes")
+            updateNotification()
             TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Connected)
         } catch (failure: Exception) {
             fail("engine failed to start", failure)
@@ -213,12 +247,15 @@ class TunnelVpnService : VpnService() {
 
     private fun teardown() {
         connecting = false
+        connected = false
         TunnelServiceCoordinator.registerNetworkResetHook(null)
         engine?.stop()
         engine = null
         runCatching { tunDescriptor?.close() }
         tunDescriptor = null
         TunnelServiceCoordinator.clearClashClient()
+        TunnelServiceCoordinator.clearRequest()
+        cancelNotification()
     }
 
     /** Android revoked the VPN consent (user toggle, or another VPN took over). */
@@ -245,6 +282,8 @@ class TunnelVpnService : VpnService() {
     }
 
     private fun enterForeground() {
+        notificationHidden = false
+        connected = false
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(notificationId(), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
@@ -254,15 +293,74 @@ class TunnelVpnService : VpnService() {
     }
 
     private fun buildNotification(): Notification {
-        val notification =
+        val statusText =
+            getString(
+                if (connected) R.string.tunnel_notification_connected else R.string.tunnel_notification_connecting,
+            )
+        val builder =
             Notification
                 .Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_tunnel_notification)
                 .setContentTitle(SESSION_NAME)
+                .setContentText(statusText)
                 .setOngoing(true)
-                .build()
-        return notification
+        packageManager.getLaunchIntentForPackage(packageName)?.let { open ->
+            builder.setContentIntent(
+                PendingIntent.getActivity(
+                    this,
+                    REQUEST_CODE_OPEN,
+                    open,
+                    PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+        }
+        return builder
+            .addAction(
+                0,
+                getString(R.string.tunnel_action_connect),
+                serviceIntent(ACTION_CONNECT, REQUEST_CODE_CONNECT),
+            ).addAction(
+                0,
+                getString(R.string.tunnel_action_disconnect),
+                serviceIntent(ACTION_DISCONNECT, REQUEST_CODE_DISCONNECT),
+            ).addAction(
+                0,
+                getString(R.string.tunnel_action_hide),
+                serviceIntent(ACTION_HIDE, REQUEST_CODE_HIDE),
+            ).build()
     }
+
+    /** In-place notification update; skipped while the user hid the entry. */
+    private fun updateNotification() {
+        if (notificationHidden) return
+        getSystemService(NotificationManager::class.java)
+            ?.notify(notificationId(), buildNotification())
+    }
+
+    /**
+     * Hide: detach the notification from the foreground state so the shade
+     * entry can be swiped away while the tunnel keeps running.
+     */
+    private fun hideNotification() {
+        notificationHidden = true
+        stopForeground(STOP_FOREGROUND_DETACH)
+    }
+
+    /** Removes a detached shade entry left behind by Hide; safe otherwise. */
+    private fun cancelNotification() {
+        getSystemService(NotificationManager::class.java)?.cancel(notificationId())
+    }
+
+    private fun serviceIntent(
+        action: String,
+        requestCode: Int,
+    ): PendingIntent =
+        PendingIntent.getService(
+            this,
+            requestCode,
+            Intent(this, TunnelVpnService::class.java).setAction(action),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
 
     private fun notificationId(): Int = NOTIFICATION_ID
 
@@ -292,11 +390,19 @@ class TunnelVpnService : VpnService() {
     companion object {
         const val ACTION_CONNECT = "com.materialvpn.core.tunnel.action.CONNECT"
         const val ACTION_DISCONNECT = "com.materialvpn.core.tunnel.action.DISCONNECT"
+        const val ACTION_HIDE = "com.materialvpn.core.tunnel.action.HIDE"
 
         private const val CHANNEL_ID = "tunnel"
         private const val CHANNEL_NAME = "VPN tunnel"
         private const val NOTIFICATION_ID = 1
         private const val SESSION_NAME = "Material VPN"
+
+        /** Distinct PendingIntent request codes for the notification actions. */
+        private const val REQUEST_CODE_OPEN = 11
+        private const val REQUEST_CODE_CONNECT = 12
+        private const val REQUEST_CODE_DISCONNECT = 13
+        private const val REQUEST_CODE_HIDE = 14
+
         private const val READINESS_PROBES = 20
         private const val PROBE_INTERVAL_MILLIS = 500L
         private const val READINESS_TIMEOUT_MILLIS = 60_000L

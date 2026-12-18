@@ -1,6 +1,7 @@
 package com.materialvpn.core.data.persistence
 
 import com.materialvpn.core.domain.model.ConfigGroupType
+import com.materialvpn.core.domain.model.DnsMode
 import com.materialvpn.core.domain.model.TunStack
 import kotlinx.serialization.Serializable
 
@@ -89,6 +90,10 @@ data class SnapshotSettings(
     val activePlanCycle: String = "",
     /** Epoch millis the active plan was purchased; drives the renewal date. */
     val activePlanSinceEpochMs: Long = 0L,
+    /** DNS resolution mode: AUTO, CLOUDFLARE or CUSTOM. */
+    val dnsMode: String = "AUTO",
+    /** Comma/space separated custom DNS server IPs used in CUSTOM mode. */
+    val customDnsServers: String = "",
 )
 
 /**
@@ -116,3 +121,6 @@ fun String.toSnapshotThemeColor(): com.materialvpn.core.domain.model.ThemeColor 
     com.materialvpn.core.domain.model.ThemeColor.entries
         .firstOrNull { it.name == this }
         ?: com.materialvpn.core.domain.model.ThemeColor.PURPLE
+
+/** Resolves the [DnsMode] stored as a string, defaulting safely. */
+fun String.toSnapshotDnsMode(): DnsMode = DnsMode.entries.firstOrNull { it.name == this } ?: DnsMode.AUTO

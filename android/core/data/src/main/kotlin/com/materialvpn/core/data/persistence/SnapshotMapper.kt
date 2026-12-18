@@ -36,6 +36,8 @@ fun AppDataSnapshot.toSettings(): AppSettings =
         activePlanId = settings.activePlanId,
         activePlanCycle = settings.activePlanCycle,
         activePlanSinceEpochMs = settings.activePlanSinceEpochMs,
+        dnsMode = settings.dnsMode.toSnapshotDnsMode(),
+        customDnsServers = settings.customDnsServers,
     )
 
 fun buildSnapshot(
@@ -60,6 +62,8 @@ fun buildSnapshot(
                 activePlanId = settings.activePlanId,
                 activePlanCycle = settings.activePlanCycle,
                 activePlanSinceEpochMs = settings.activePlanSinceEpochMs,
+                dnsMode = settings.dnsMode.name,
+                customDnsServers = settings.customDnsServers,
             ),
     )
 
