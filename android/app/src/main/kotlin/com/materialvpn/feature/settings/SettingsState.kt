@@ -16,6 +16,7 @@ data class SettingsUiState(
     val dataDirectory: String = "",
     val tunnelMode: TunnelMode = TunnelMode.DEMO,
     val telemetryEnabled: Boolean = false,
+    val showNotification: Boolean = true,
     val selectedThemeColor: ThemeColor = ThemeColor.DYNAMIC,
     val message: ScreenMessage? = null,
 )
@@ -39,6 +40,14 @@ sealed interface SettingsEvent {
 
     /** Opt-in beta feedback ("Protelemetry"); saved immediately. */
     data class TelemetryToggled(
+        val enabled: Boolean,
+    ) : SettingsEvent
+
+    /**
+     * Tunnel notification visibility; saved immediately and applied to a
+     * running session through [onNotificationPreferenceChanged].
+     */
+    data class ShowNotificationToggled(
         val enabled: Boolean,
     ) : SettingsEvent
 

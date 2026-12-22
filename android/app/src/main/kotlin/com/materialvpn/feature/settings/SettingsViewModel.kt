@@ -22,6 +22,8 @@ class SettingsViewModel(
     private val tunnelMode: TunnelMode,
     val appVersion: String,
     val dataDirectory: String,
+    /** Live dispatch of the notification preference to a running tunnel. */
+    private val onNotificationPreferenceChanged: (Boolean) -> Unit = {},
 ) : ViewModel() {
     private val _state =
         MutableStateFlow(
@@ -36,6 +38,7 @@ class SettingsViewModel(
     private var saveJob: Job? = null
     private var toggleJob: Job? = null
     private var themeJob: Job? = null
+    private var notificationJob: Job? = null
     private var hasLoaded = false
 
     init {
@@ -57,6 +60,7 @@ class SettingsViewModel(
                                 selectedDnsMode = settings.dnsMode,
                                 customDnsText = if (hasLoaded) current.customDnsText else settings.customDnsServers,
                                 telemetryEnabled = settings.telemetryEnabled,
+                                showNotification = settings.showNotification,
                                 selectedThemeColor = settings.themeColor,
                             )
                         }
@@ -78,6 +82,7 @@ class SettingsViewModel(
             is SettingsEvent.DnsModeChanged -> _state.update { it.copy(selectedDnsMode = event.mode) }
             is SettingsEvent.CustomDnsChanged -> _state.update { it.copy(customDnsText = event.value) }
             is SettingsEvent.TelemetryToggled -> onTelemetryToggled(event.enabled)
+            is SettingsEvent.ShowNotificationToggled -> onShowNotificationToggled(event.enabled)
             is SettingsEvent.ThemeColorSelected -> onThemeColorSelected(event.color)
             SettingsEvent.Save -> save()
             SettingsEvent.DismissMessage -> _state.update { it.copy(message = null) }
@@ -119,6 +124,39 @@ class SettingsViewModel(
                             message = ScreenMessage(ScreenMessageKey.SAVE_FAILED, ScreenMessageTone.ERROR),
                         )
                     }
+                }
+            }
+    }
+
+    /**
+     * Tunnel notification visibility: saved immediately like the telemetry
+     * toggle, on top of the repository's current settings. Once persisted the
+     * preference is applied live, so flipping it while a session runs
+     * removes/restores the shade entry without waiting for the next connect.
+     */
+    private fun onShowNotificationToggled(enabled: Boolean) {
+        if (_state.value.showNotification == enabled) return
+        _state.update { it.copy(showNotification = enabled) }
+        notificationJob?.cancel()
+        notificationJob =
+            viewModelScope.launch {
+                val current = settingsRepository.state.value
+                val result =
+                    if (current is SettingsDataState.Ready) {
+                        settingsRepository.save(current.settings.copy(showNotification = enabled))
+                    } else {
+                        SettingsSaveResult.Failure(DataFailure.IO_ERROR)
+                    }
+                when (result) {
+                    SettingsSaveResult.Saved -> onNotificationPreferenceChanged(enabled)
+                    is SettingsSaveResult.Failure ->
+                        _state.update {
+                            it.copy(
+                                // Revert the optimistic toggle when the save failed.
+                                showNotification = !enabled,
+                                message = ScreenMessage(ScreenMessageKey.SAVE_FAILED, ScreenMessageTone.ERROR),
+                            )
+                        }
                 }
             }
     }
@@ -224,6 +262,7 @@ class SettingsViewModel(
         saveJob?.cancel()
         toggleJob?.cancel()
         themeJob?.cancel()
+        notificationJob?.cancel()
     }
 }
 

@@ -90,6 +90,12 @@ data class AppSettings(
      * never pop it up again.
      */
     val telemetryPrompted: Boolean = false,
+    /**
+     * Show the tunnel status entry in the notification shade. Off removes the
+     * entry entirely: no Connecting/Connected state, no post-stop Disconnected
+     * entry.
+     */
+    val showNotification: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_TELEMETRY_ENDPOINT = "https://telem.localcon.space"

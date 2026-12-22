@@ -98,6 +98,8 @@ data class SnapshotSettings(
     val successfulConnections: Int = 0,
     /** The data-collection prompt was shown once: never shown again. */
     val telemetryPrompted: Boolean = false,
+    /** Tunnel status entry in the shade; off removes every entry. */
+    val showNotification: Boolean = true,
 )
 
 /**
