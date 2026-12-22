@@ -28,7 +28,13 @@ import java.util.concurrent.Executors
  *   publishing `Connected` to [RealTunnelController];
  * - rebinds the engine after default-network changes via [TunnelNetworkMonitor];
  * - tears the engine down on stop, engine-requested stop, or revocation;
- * - exposes two actions on the foreground notification: a state-dependent
+ * - keeps the shade entry alive after a user disconnect: the entry is
+ *   detached from the foreground lifecycle, flipped to a Disconnected state
+ *   and stays swipeable, with a Connect action supplied by the app shell
+ *   that reconnects through the app's connect pipeline without opening the
+ *   app (the start request, and with it the session secrets, is wiped on
+ *   stop);
+ * - exposes two actions on the session notification: a state-dependent
  *   Connect-or-Disconnect toggle (Disconnect while a session is starting or
  *   live, Connect otherwise) and Hide, which removes the shade entry without
  *   stopping the tunnel.
@@ -100,9 +106,11 @@ class TunnelVpnService : VpnService() {
                     // retained (e.g. a stale shade entry after teardown).
                     // Nothing to start; satisfy the foreground-start
                     // obligation of the action PendingIntent, then stop —
-                    // the destroy removes the stale shade entry.
+                    // the destroy removes the stale entry. The post-stop
+                    // Disconnected entry is left alone: its Connect action
+                    // goes through the app, not this handler.
                     Log.i(TAG, "connect requested without a start request")
-                    refreshForegroundNotification()
+                    startForeground(NOTIFICATION_ID, buildNotification())
                     stopSelf()
                     return START_NOT_STICKY
                 }
@@ -268,8 +276,20 @@ class TunnelVpnService : VpnService() {
 
     private fun disconnect() {
         Log.i(TAG, "disconnect requested")
-        teardown()
+        stopEngine()
         TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Stopped)
+        // The session is gone, but the shade entry stays: it is detached from
+        // the foreground lifecycle, flipped to a Disconnected state and kept
+        // swipeable, with a Connect action that reconnects through the app
+        // (the start request, and with it the secrets, was wiped by
+        // [stopEngine]). Hiding the entry earlier keeps it hidden — the user
+        // removed the entry on purpose and a plain service stop must not
+        // resurrect it.
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        if (!notificationHidden) {
+            getSystemService(NotificationManager::class.java)
+                ?.notify(DISCONNECTED_NOTIFICATION_ID, buildDisconnectedNotification())
+        }
         stopSelf()
     }
 
@@ -280,7 +300,21 @@ class TunnelVpnService : VpnService() {
         stopSelf()
     }
 
+    /** Full teardown: engine plus coordinator cleanup, and the shade entries go too. */
     private fun teardown() {
+        stopEngine()
+        cancelNotification()
+    }
+
+    /**
+     * Engine and coordinator cleanup shared by every stop path (user
+     * disconnect, failure, revocation, engine-requested stop). The retained
+     * start request is wiped here, so after a stop no secrets are kept and
+     * the notification cannot reconnect on its own. The shade entries are
+     * left to the callers: full teardown removes them, a user disconnect
+     * replaces the session entry with a Disconnected one.
+     */
+    private fun stopEngine() {
         connecting = false
         connected = false
         disconnectRequested = false
@@ -291,7 +325,6 @@ class TunnelVpnService : VpnService() {
         tunDescriptor = null
         TunnelServiceCoordinator.clearClashClient()
         TunnelServiceCoordinator.clearRequest()
-        cancelNotification()
     }
 
     /** Android revoked the VPN consent (user toggle, or another VPN took over). */
@@ -328,15 +361,18 @@ class TunnelVpnService : VpnService() {
     /**
      * (Re)posts the foreground notification with the current state and its
      * two actions. Also the seam that satisfies the `startForeground`
-     * obligation created by the Connect action's PendingIntent.
+     * obligation created by the Connect action's PendingIntent. A live
+     * session supersedes the post-stop Disconnected entry, so that one is
+     * cancelled here.
      */
     private fun refreshForegroundNotification() {
         notificationHidden = false
+        getSystemService(NotificationManager::class.java)?.cancel(DISCONNECTED_NOTIFICATION_ID)
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(notificationId(), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
         } else {
-            startForeground(notificationId(), notification)
+            startForeground(NOTIFICATION_ID, notification)
         }
     }
 
@@ -387,8 +423,40 @@ class TunnelVpnService : VpnService() {
     private fun updateNotification() {
         if (notificationHidden) return
         getSystemService(NotificationManager::class.java)
-            ?.notify(notificationId(), buildNotification())
+            ?.notify(NOTIFICATION_ID, buildNotification())
     }
+
+    /**
+     * Post-stop shade entry: Disconnected, swipeable (nothing runs anymore)
+     * and with a Connect action. The service holds no start request after a
+     * stop, so reconnecting runs through the app's connect pipeline — the
+     * app shell supplies its PendingIntent via
+     * [notificationConnectIntentProvider]; without one no Connect action is
+     * offered (tapping the entry itself still opens the app).
+     */
+    private fun buildDisconnectedNotification(): Notification {
+        val builder =
+            Notification
+                .Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_tunnel_notification)
+                .setContentTitle(SESSION_NAME)
+                .setContentText(getString(R.string.tunnel_notification_disconnected))
+        appOpenIntent()?.let { open ->
+            builder.setContentIntent(activityIntent(open, REQUEST_CODE_OPEN))
+        }
+        notificationConnectIntentProvider?.invoke()?.let { connect ->
+            builder.addAction(0, getString(R.string.tunnel_action_connect), connect)
+        }
+        return builder.build()
+    }
+
+    /** The app's launch intent for the entry body (open the app). */
+    private fun appOpenIntent(): Intent? = packageManager.getLaunchIntentForPackage(packageName)
+
+    private fun activityIntent(
+        intent: Intent,
+        requestCode: Int,
+    ): PendingIntent = PendingIntent.getActivity(this, requestCode, intent, PendingIntent.FLAG_IMMUTABLE)
 
     /**
      * Hide: leave the foreground state and remove the shade entry while the
@@ -400,9 +468,11 @@ class TunnelVpnService : VpnService() {
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
-    /** Cancels the shade entry from the teardown paths; safe otherwise. */
+    /** Cancels both shade entries from the teardown paths; safe otherwise. */
     private fun cancelNotification() {
-        getSystemService(NotificationManager::class.java)?.cancel(notificationId())
+        val manager = getSystemService(NotificationManager::class.java)
+        manager?.cancel(NOTIFICATION_ID)
+        manager?.cancel(DISCONNECTED_NOTIFICATION_ID)
     }
 
     /**
@@ -423,8 +493,6 @@ class TunnelVpnService : VpnService() {
             PendingIntent.getService(this, requestCode, intent, PendingIntent.FLAG_IMMUTABLE)
         }
     }
-
-    private fun notificationId(): Int = NOTIFICATION_ID
 
     private fun createNotificationChannel() {
         val manager = getSystemService(NotificationManager::class.java) ?: return
@@ -454,9 +522,25 @@ class TunnelVpnService : VpnService() {
         const val ACTION_DISCONNECT = "com.materialvpn.core.tunnel.action.DISCONNECT"
         const val ACTION_HIDE = "com.materialvpn.core.tunnel.action.HIDE"
 
+        /**
+         * Set by the app shell: produces the PendingIntent for the
+         * Disconnected entry's Connect action, so a tap runs the app's
+         * connect pipeline (selected profile, consent, settings) without
+         * opening the app. The service cannot reconnect on its own — the
+         * start request, and with it the session secrets, is wiped on
+         * teardown. Null: the entry carries no Connect action.
+         */
+        @Volatile
+        var notificationConnectIntentProvider: (() -> PendingIntent?)? = null
+
         private const val CHANNEL_ID = "tunnel"
         private const val CHANNEL_NAME = "VPN tunnel"
         private const val NOTIFICATION_ID = 1
+
+        /** Distinct id for the post-stop Disconnected entry: posted via the
+         * NotificationManager (not the foreground lifecycle) so it survives
+         * the service stopping. */
+        private const val DISCONNECTED_NOTIFICATION_ID = 2
         private const val SESSION_NAME = "Material VPN"
 
         /** Distinct PendingIntent request codes for the notification actions. */

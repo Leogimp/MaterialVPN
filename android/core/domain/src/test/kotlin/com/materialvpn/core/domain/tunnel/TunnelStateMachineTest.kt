@@ -111,6 +111,20 @@ class TunnelStateMachineTest {
     }
 
     @Test
+    fun externalStopWhileActiveLandsDisconnected() {
+        // The service can stop without the controller initiating it (notification
+        // Disconnect, engine-requested stop); the state machine must finalize.
+        assertEquals(
+            TunnelState.DISCONNECTED,
+            TunnelStateMachine.transition(TunnelState.CONNECTED, TunnelEvent.STOPPED).state,
+        )
+        assertEquals(
+            TunnelState.DISCONNECTED,
+            TunnelStateMachine.transition(TunnelState.RECONNECTING, TunnelEvent.STOPPED).state,
+        )
+    }
+
+    @Test
     fun staleAndIllegalEventsAreIgnored() {
         val cases =
             listOf(

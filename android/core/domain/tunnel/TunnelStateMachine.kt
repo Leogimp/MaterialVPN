@@ -51,6 +51,10 @@ object TunnelStateMachine {
             TunnelState.CONNECTED -> when (event) {
                 TunnelEvent.CONNECTION_LOST -> TunnelState.RECONNECTING
                 TunnelEvent.DISCONNECT -> TunnelState.STOPPING
+                // An external stop (notification Disconnect, engine-requested
+                // stop) finalizes the session without the controller having
+                // walked into STOPPING first.
+                TunnelEvent.STOPPED -> TunnelState.DISCONNECTED
                 TunnelEvent.REVOKED -> TunnelState.REVOKED
                 else -> current
             }
@@ -60,6 +64,7 @@ object TunnelStateMachine {
                 TunnelEvent.CONNECTION_LOST -> TunnelState.RECONNECTING
                 TunnelEvent.FAILED -> TunnelState.ERROR
                 TunnelEvent.DISCONNECT -> TunnelState.STOPPING
+                TunnelEvent.STOPPED -> TunnelState.DISCONNECTED
                 TunnelEvent.REVOKED -> TunnelState.REVOKED
                 else -> current
             }

@@ -50,9 +50,18 @@
             android:label="@string/tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
-                <action android:name="android.service.quicksettings.action.TILE" />
+                <!-- TileService.ACTION_QS_TILE: the only action the system
+                     binds to; anything else and the tile never shows up in
+                     the quick-settings tile picker. -->
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- One-shot connect behind the tunnel notification's post-stop
+             Connect action: reconnects without opening the app. -->
+        <service
+            android:name=".platform.NotificationConnectService"
+            android:exported="false" />
     </application>
 
 </manifest>

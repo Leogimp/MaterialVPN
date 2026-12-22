@@ -299,6 +299,24 @@ class RealTunnelControllerTest {
         }
 
     @Test
+    fun externalStopWhileConnectedIsAdoptedIntoDisconnected() =
+        runTest {
+            // The notification's Disconnect action stops the service directly:
+            // no controller.stop() ran, so the controller is still CONNECTED
+            // when the Stopped event lands. The UI must follow.
+            parkRequest()
+            val controller = createController()
+            TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Connected)
+            advanceUntilIdle()
+            assertEquals(TunnelState.CONNECTED, controller.state.value)
+
+            TunnelServiceCoordinator.publish(TunnelServiceCoordinator.ServiceEvent.Stopped)
+            advanceUntilIdle()
+            assertEquals(TunnelState.DISCONNECTED, controller.state.value)
+            assertNull(controller.session.value)
+        }
+
+    @Test
     fun adoptedSessionStopsThroughTheNormalPath() =
         runTest {
             parkRequest()
