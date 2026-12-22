@@ -418,7 +418,6 @@ class TunnelVpnService : VpnService() {
             return
         }
         notificationHidden = false
-        val manager = getSystemService(NotificationManager::class.java)
         // Post through the NotificationManager first: the system can defer the
         // visibility of a freshly promoted foreground-service notification for
         // a short while, which used to hide the Connecting state entirely on
