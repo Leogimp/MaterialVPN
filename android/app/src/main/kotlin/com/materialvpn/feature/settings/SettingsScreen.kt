@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.drawable.Icon
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -367,6 +368,7 @@ private fun QuickSettingsCard() {
     }
 }
 
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun tileAddResultMessage(code: Int): Int =
     when (code) {
         StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> R.string.settings_quick_settings_done
@@ -375,6 +377,7 @@ private fun tileAddResultMessage(code: Int): Int =
     }
 
 /** Asks the system to show its "Add button?" dialog for the quick-settings tile. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun requestTileAdd(
     context: Context,
     componentName: ComponentName,
