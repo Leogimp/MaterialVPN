@@ -497,18 +497,20 @@ class TunnelVpnService : VpnService() {
      * [notificationConnectIntentProvider]; without one no Connect action is
      * offered (tapping the entry itself still opens the app).
      */
-    private fun buildDisconnectedNotification(): Notification = buildIdleNotification(
-        getString(R.string.tunnel_notification_disconnected),
-    )
+    private fun buildDisconnectedNotification(): Notification =
+        buildIdleNotification(
+            getString(R.string.tunnel_notification_disconnected),
+        )
 
     /**
      * One-shot entry after a failed connect: "Unable to connect" with a
      * Connect action (through the app's pipeline) and an app-open tap;
      * swipeable, and cleared when a session (re)enters the foreground.
      */
-    private fun buildFailureNotification(): Notification = buildIdleNotification(
-        getString(R.string.tunnel_notification_failed),
-    )
+    private fun buildFailureNotification(): Notification =
+        buildIdleNotification(
+            getString(R.string.tunnel_notification_failed),
+        )
 
     private fun buildIdleNotification(statusText: String): Notification {
         val builder =
