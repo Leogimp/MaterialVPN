@@ -40,5 +40,7 @@
     <string name="settings_quick_settings_body">Add the connect/disconnect button to your control center, so the tunnel is one tap away from any screen.</string>
     <string name="settings_quick_settings_add">Add button</string>
     <string name="settings_quick_settings_added">Already added. Manage it through the control center edit screen.</string>
+    <string name="settings_quick_settings_done">Button added to your control center.</string>
+    <string name="settings_quick_settings_not_added">Could not add the button. Try again, or add it manually from the control center edit screen.</string>
     <string name="settings_quick_settings_unsupported">Adding from inside the app needs Android 13 or newer. Add it manually: open the control center, edit the buttons and pick Material VPN.</string>
 </resources>

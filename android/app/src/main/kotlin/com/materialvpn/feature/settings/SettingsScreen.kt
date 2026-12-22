@@ -1,12 +1,10 @@
 package com.materialvpn.feature.settings
 
-import android.app.PendingIntent
+import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
-import android.service.quicksettings.TileService
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +37,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.materialvpn.R
 import com.materialvpn.core.domain.model.DnsMode
 import com.materialvpn.core.domain.model.ThemeColor
@@ -309,13 +312,14 @@ private fun AboutCard(state: SettingsUiState) {
 
 /**
  * Control-center entry: asks the system to show its "Add button" dialog for
- * the quick-settings tile (Android 13+). One UI 7's panel edit screen has no
- * available-buttons pool, so without this call third-party tiles are
- * effectively unreachable there.
+ * the quick-settings tile (StatusBarManager.requestAddTileService, API 33+).
+ * One UI 7's panel edit screen has no available-buttons pool, so without
+ * this call third-party tiles are effectively unreachable there.
  */
 @Composable
 private fun QuickSettingsCard() {
     val context = LocalContext.current
+    var result by remember { mutableStateOf<Int?>(null) }
     VpnCard(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.settings_quick_settings_title),
@@ -330,24 +334,27 @@ private fun QuickSettingsCard() {
             modifier = Modifier.padding(top = 4.dp),
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val componentName = ComponentName(context, VpnTileService::class.java)
-            if (TileService.isTileAdded(context, componentName)) {
+            Button(
+                onClick = {
+                    requestTileAdd(
+                        context,
+                        ComponentName(context, VpnTileService::class.java),
+                    ) { code -> result = code }
+                },
+                modifier =
+                    Modifier
+                        .padding(top = Dimens.CardContentGap)
+                        .fillMaxWidth(),
+            ) {
+                Text(text = stringResource(R.string.settings_quick_settings_add))
+            }
+            result?.let { code ->
                 Text(
-                    text = stringResource(R.string.settings_quick_settings_added),
+                    text = stringResource(tileAddResultMessage(code)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
                 )
-            } else {
-                Button(
-                    onClick = { requestTileAdd(context, componentName) },
-                    modifier =
-                        Modifier
-                            .padding(top = Dimens.CardContentGap)
-                            .fillMaxWidth(),
-                ) {
-                    Text(text = stringResource(R.string.settings_quick_settings_add))
-                }
             }
         } else {
             Text(
@@ -360,31 +367,33 @@ private fun QuickSettingsCard() {
     }
 }
 
+private fun tileAddResultMessage(code: Int): Int =
+    when (code) {
+        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> R.string.settings_quick_settings_done
+        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> R.string.settings_quick_settings_added
+        else -> R.string.settings_quick_settings_not_added
+    }
+
 /** Asks the system to show its "Add button?" dialog for the quick-settings tile. */
 private fun requestTileAdd(
     context: Context,
     componentName: ComponentName,
+    onResult: (Int) -> Unit,
 ) {
-    // No-op broadcast receiver: the dialog outcome is visible in the panel
-    // itself, nothing needs to react to the result.
-    val result =
-        PendingIntent.getBroadcast(
-            context,
-            0,
-            Intent(QS_TILE_ADD_RESULT_ACTION).setPackage(context.packageName),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
+    val manager = context.getSystemService(StatusBarManager::class.java)
+    if (manager == null) {
+        onResult(-1)
+        return
+    }
     runCatching {
-        TileService.requestAddTileService(
+        manager.requestAddTileService(
             componentName,
             context.getString(R.string.app_name),
             Icon.createWithResource(context, R.drawable.ic_tile_vpn),
-            result.intentSender,
-        )
-    }
+            ContextCompat.getMainExecutor(context),
+        ) { code -> onResult(code) }
+    }.onFailure { onResult(-1) }
 }
-
-private const val QS_TILE_ADD_RESULT_ACTION = "com.materialvpn.action.QS_TILE_ADD_RESULT"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
