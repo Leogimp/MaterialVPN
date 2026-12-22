@@ -2,6 +2,7 @@
 <resources>
     <string name="tunnel_notification_connecting">Connecting…</string>
     <string name="tunnel_notification_connected">Connected</string>
+    <string name="tunnel_notification_disconnected">Disconnected</string>
     <string name="tunnel_action_connect">Connect</string>
     <string name="tunnel_action_disconnect">Disconnect</string>
     <string name="tunnel_action_hide">Hide</string>
