@@ -158,16 +158,20 @@ class VpnTileService : TileService() {
 
     /**
      * Tiles can only launch activities; both the system VPN consent dialog
-     * and the app's launch intent go through this seam.
+     * and the app's launch intent go through this seam. NEW_TASK matters for
+     * the consent dialog: without it One UI destroys the dialog activity
+     * within a moment of the tap, so the consent prompt never becomes
+     * visible.
      */
     private fun launchActivity(intent: Intent) {
+        val launch = intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startActivityAndCollapse(
                     PendingIntent.getActivity(
                         this,
                         0,
-                        intent,
+                        launch,
                         PendingIntent.FLAG_IMMUTABLE,
                     ),
                 )
@@ -176,7 +180,7 @@ class VpnTileService : TileService() {
                 // see the API-34 guard, so silence it here instead of globally.
                 @SuppressLint("StartActivityAndCollapseDeprecated")
                 @Suppress("DEPRECATION")
-                startActivityAndCollapse(intent)
+                startActivityAndCollapse(launch)
             }
         } catch (_: Exception) {
             // Nothing else the tile can do without an activity launch.

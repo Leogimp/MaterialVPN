@@ -102,6 +102,7 @@ fun SettingsScreen(
                 SaveButton(state = state, onEvent = onEvent)
             }
             AppearanceCard(state = state, onEvent = onEvent)
+            NotificationCard(state = state, onEvent = onEvent)
             QuickSettingsCard()
             state.message?.let { message ->
                 Text(
@@ -222,6 +223,46 @@ private fun SaveButton(
                     stringResource(R.string.settings_save)
                 },
         )
+    }
+}
+
+/**
+ * Tunnel notification visibility: one immediate-save switch. Off removes the
+ * shade entry entirely — no Connecting/Connected state and no post-stop
+ * Disconnected entry; a running session loses its entry right away too.
+ */
+@Composable
+private fun NotificationCard(
+    state: SettingsUiState,
+    onEvent: (SettingsEvent) -> Unit,
+) {
+    VpnCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.settings_notification_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.settings_notification_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = Dimens.CardContentGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.settings_notification_toggle),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = state.showNotification,
+                onCheckedChange = { enabled -> onEvent(SettingsEvent.ShowNotificationToggled(enabled)) },
+            )
+        }
     }
 }
 

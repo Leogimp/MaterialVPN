@@ -40,6 +40,7 @@ fun AppDataSnapshot.toSettings(): AppSettings =
         customDnsServers = settings.customDnsServers,
         successfulConnections = settings.successfulConnections,
         telemetryPrompted = settings.telemetryPrompted,
+        showNotification = settings.showNotification,
     )
 
 fun buildSnapshot(
@@ -68,6 +69,7 @@ fun buildSnapshot(
                 customDnsServers = settings.customDnsServers,
                 successfulConnections = settings.successfulConnections,
                 telemetryPrompted = settings.telemetryPrompted,
+                showNotification = settings.showNotification,
             ),
     )
 

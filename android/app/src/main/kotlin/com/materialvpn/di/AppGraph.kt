@@ -76,6 +76,7 @@ class AppGraph(
                     tunnelMode = container.tunnelController.mode,
                     appVersion = appVersion,
                     dataDirectory = dataDirectory,
+                    onNotificationPreferenceChanged = container::applyNotificationPreference,
                 )
             }
         }

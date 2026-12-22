@@ -1,6 +1,7 @@
 package com.materialvpn.di
 
 import android.content.Context
+import android.content.Intent
 import android.os.SystemClock
 import com.materialvpn.BuildConfig
 import com.materialvpn.core.data.di.DataModule
@@ -15,11 +16,13 @@ import com.materialvpn.core.domain.repository.ProfilePinger
 import com.materialvpn.core.domain.repository.SettingsRepository
 import com.materialvpn.core.domain.tunnel.ElapsedTimeClock
 import com.materialvpn.core.domain.tunnel.TunnelController
+import com.materialvpn.core.domain.tunnel.TunnelState
 import com.materialvpn.core.domain.tunnel.TunnelStatsSource
 import com.materialvpn.core.domain.usecase.ImportConfigUseCase
 import com.materialvpn.core.tunnel.engine.EngineStatsSource
 import com.materialvpn.core.tunnel.engine.RealTunnelController
 import com.materialvpn.core.tunnel.engine.TunnelServiceCoordinator
+import com.materialvpn.core.tunnel.engine.TunnelVpnService
 import com.materialvpn.platform.AlwaysOnVpnAppReader
 import com.materialvpn.platform.AndroidConfigImportSource
 import com.materialvpn.platform.ConfigImportSource
@@ -126,5 +129,29 @@ class AppContainer(
 
     init {
         protelemetryReporter.start()
+    }
+
+    /**
+     * Applies a live "Show notification" change to a running tunnel: off
+     * removes the shade entry at once (and keeps it off for the session), on
+     * brings it back. Without a running session nothing is dispatched — the
+     * preference is read from the start request at the next connect.
+     */
+    fun applyNotificationPreference(show: Boolean) {
+        val sessionLive =
+            tunnelController.state.value in
+                setOf(
+                    TunnelState.PREPARING,
+                    TunnelState.CONNECTING,
+                    TunnelState.RECONNECTING,
+                    TunnelState.CONNECTED,
+                )
+        if (!sessionLive) return
+        val intent =
+            Intent(context, TunnelVpnService::class.java)
+                .setAction(
+                    if (show) TunnelVpnService.ACTION_NOTIFICATIONS_ON else TunnelVpnService.ACTION_NOTIFICATIONS_OFF,
+                )
+        runCatching { context.startService(intent) }
     }
 }

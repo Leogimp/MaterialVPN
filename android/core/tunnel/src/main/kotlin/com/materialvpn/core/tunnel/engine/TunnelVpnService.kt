@@ -56,6 +56,16 @@ class TunnelVpnService : VpnService() {
     private var connected = false
 
     /**
+     * Desired shade-entry visibility, seeded from the start request's
+     * `showNotification` setting and flipped live by the Settings toggle
+     * through [ACTION_NOTIFICATIONS_ON]/[ACTION_NOTIFICATIONS_OFF]. Off: the
+     * entry is never posted — not while connecting, not while connected, and
+     * no post-stop Disconnected entry either.
+     */
+    @Volatile
+    private var notificationsEnabled = true
+
+    /**
      * Set by the notification Disconnect action so a connect in flight
      * abandons its readiness probes within one probe interval, instead of
      * leaving the disconnect queued behind up to a minute of startup work on
@@ -115,6 +125,10 @@ class TunnelVpnService : VpnService() {
                     return START_NOT_STICKY
                 }
                 try {
+                    // The preference rides along with the start request, so
+                    // every connection honors the Settings toggle as of its
+                    // start time.
+                    notificationsEnabled = request.settings.showNotification
                     enterForeground()
                 } catch (failure: Exception) {
                     fail("foreground start failed", failure)
@@ -134,7 +148,26 @@ class TunnelVpnService : VpnService() {
                 disconnectRequested = true
                 executor?.execute(::disconnect)
             }
-            ACTION_HIDE -> hideNotification()
+            ACTION_HIDE -> {
+                hideNotification()
+                if (!connecting && engine?.isRunning() != true) stopSelf()
+            }
+            // Settings toggle, live: off removes the entry and keeps it off
+            // (also across refreshes), on brings it back for a running session.
+            ACTION_NOTIFICATIONS_OFF -> {
+                notificationsEnabled = false
+                hideNotification()
+                if (!connecting && engine?.isRunning() != true) stopSelf()
+            }
+            ACTION_NOTIFICATIONS_ON -> {
+                notificationsEnabled = true
+                notificationHidden = false
+                if (connecting || engine?.isRunning() == true) {
+                    refreshForegroundNotification()
+                } else {
+                    stopSelf()
+                }
+            }
             else -> stopSelf()
         }
         // Not sticky: a killed tunnel must come back as DISCONNECTED, not
@@ -248,6 +281,9 @@ class TunnelVpnService : VpnService() {
             current = current.cause
         }
         teardown()
+        // The failure must be visible even away from the app: post a one-shot
+        // "Unable to connect" entry (the detail is sanitized, never a secret).
+        if (!notificationHidden) postFailureNotification()
         TunnelServiceCoordinator.publish(
             TunnelServiceCoordinator.ServiceEvent.Failed(detail, failure?.javaClass?.name),
         )
@@ -287,8 +323,10 @@ class TunnelVpnService : VpnService() {
         // resurrect it.
         stopForeground(STOP_FOREGROUND_REMOVE)
         if (!notificationHidden) {
-            getSystemService(NotificationManager::class.java)
-                ?.notify(DISCONNECTED_NOTIFICATION_ID, buildDisconnectedNotification())
+            val manager = getSystemService(NotificationManager::class.java)
+            // A finished (or failed) session still leaves a useful entry.
+            manager?.cancel(FAILURE_NOTIFICATION_ID)
+            manager?.notify(DISCONNECTED_NOTIFICATION_ID, buildDisconnectedNotification())
         }
         stopSelf()
     }
@@ -366,9 +404,30 @@ class TunnelVpnService : VpnService() {
      * cancelled here.
      */
     private fun refreshForegroundNotification() {
-        notificationHidden = false
-        getSystemService(NotificationManager::class.java)?.cancel(DISCONNECTED_NOTIFICATION_ID)
+        val manager = getSystemService(NotificationManager::class.java)
+        manager?.cancel(DISCONNECTED_NOTIFICATION_ID)
+        manager?.cancel(FAILURE_NOTIFICATION_ID)
         val notification = buildNotification()
+        if (!notificationsEnabled) {
+            // The startForegroundService obligation must still be satisfied;
+            // promote, then drop the entry again. Same trade-off as the Hide
+            // action: the tunnel keeps running without the shade entry.
+            promoteToForeground(notification)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            notificationHidden = true
+            return
+        }
+        notificationHidden = false
+        val manager = getSystemService(NotificationManager::class.java)
+        // Post through the NotificationManager first: the system can defer the
+        // visibility of a freshly promoted foreground-service notification for
+        // a short while, which used to hide the Connecting state entirely on
+        // fast connects — the entry only ever appeared as Connected.
+        manager?.notify(NOTIFICATION_ID, notification)
+        promoteToForeground(notification)
+    }
+
+    private fun promoteToForeground(notification: Notification) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
         } else {
@@ -422,8 +481,12 @@ class TunnelVpnService : VpnService() {
     /** In-place notification update; skipped while the user hid the entry. */
     private fun updateNotification() {
         if (notificationHidden) return
-        getSystemService(NotificationManager::class.java)
-            ?.notify(NOTIFICATION_ID, buildNotification())
+        val manager = getSystemService(NotificationManager::class.java)
+        // A live session supersedes the idle entries (post-stop Disconnected,
+        // post-failure Unable to connect).
+        manager?.cancel(DISCONNECTED_NOTIFICATION_ID)
+        manager?.cancel(FAILURE_NOTIFICATION_ID)
+        manager?.notify(NOTIFICATION_ID, buildNotification())
     }
 
     /**
@@ -434,13 +497,26 @@ class TunnelVpnService : VpnService() {
      * [notificationConnectIntentProvider]; without one no Connect action is
      * offered (tapping the entry itself still opens the app).
      */
-    private fun buildDisconnectedNotification(): Notification {
+    private fun buildDisconnectedNotification(): Notification = buildIdleNotification(
+        getString(R.string.tunnel_notification_disconnected),
+    )
+
+    /**
+     * One-shot entry after a failed connect: "Unable to connect" with a
+     * Connect action (through the app's pipeline) and an app-open tap;
+     * swipeable, and cleared when a session (re)enters the foreground.
+     */
+    private fun buildFailureNotification(): Notification = buildIdleNotification(
+        getString(R.string.tunnel_notification_failed),
+    )
+
+    private fun buildIdleNotification(statusText: String): Notification {
         val builder =
             Notification
                 .Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_tunnel_notification)
                 .setContentTitle(SESSION_NAME)
-                .setContentText(getString(R.string.tunnel_notification_disconnected))
+                .setContentText(statusText)
         appOpenIntent()?.let { open ->
             builder.setContentIntent(activityIntent(open, REQUEST_CODE_OPEN))
         }
@@ -473,6 +549,13 @@ class TunnelVpnService : VpnService() {
         val manager = getSystemService(NotificationManager::class.java)
         manager?.cancel(NOTIFICATION_ID)
         manager?.cancel(DISCONNECTED_NOTIFICATION_ID)
+        manager?.cancel(FAILURE_NOTIFICATION_ID)
+    }
+
+    /** Posts the post-failure entry ("Unable to connect"); skipped while hidden. */
+    private fun postFailureNotification() {
+        getSystemService(NotificationManager::class.java)
+            ?.notify(FAILURE_NOTIFICATION_ID, buildFailureNotification())
     }
 
     /**
@@ -521,6 +604,8 @@ class TunnelVpnService : VpnService() {
         const val ACTION_CONNECT = "com.materialvpn.core.tunnel.action.CONNECT"
         const val ACTION_DISCONNECT = "com.materialvpn.core.tunnel.action.DISCONNECT"
         const val ACTION_HIDE = "com.materialvpn.core.tunnel.action.HIDE"
+        const val ACTION_NOTIFICATIONS_OFF = "com.materialvpn.core.tunnel.action.NOTIFICATIONS_OFF"
+        const val ACTION_NOTIFICATIONS_ON = "com.materialvpn.core.tunnel.action.NOTIFICATIONS_ON"
 
         /**
          * Set by the app shell: produces the PendingIntent for the
@@ -541,6 +626,9 @@ class TunnelVpnService : VpnService() {
          * NotificationManager (not the foreground lifecycle) so it survives
          * the service stopping. */
         private const val DISCONNECTED_NOTIFICATION_ID = 2
+
+        /** One-shot "Unable to connect" entry after a failed connect. */
+        private const val FAILURE_NOTIFICATION_ID = 3
         private const val SESSION_NAME = "Material VPN"
 
         /** Distinct PendingIntent request codes for the notification actions. */
