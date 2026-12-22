@@ -3,13 +3,21 @@
   Brand shield glyph for the Quick Settings tile (the same
   virtual-shield-icon.svg artwork the tunnel notification and the Windows
   tray icon use). The system tints the tile icon, so a single opaque path.
+  Scaled to 85% around the center: the raw 24-grid glyph crowds the tile
+  circle otherwise.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <path
-        android:fillColor="#FF000000"
-        android:pathData="M12,1 L3,5 v6 c0,5.55 3.84,10.74 9,12 c5.16,-1.26 9,-6.45 9,-12 V5 L12,1 z" />
+    <group
+        android:pivotX="12"
+        android:pivotY="12"
+        android:scaleX="0.85"
+        android:scaleY="0.85">
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M12,1 L3,5 v6 c0,5.55 3.84,10.74 9,12 c5.16,-1.26 9,-6.45 9,-12 V5 L12,1 z" />
+    </group>
 </vector>
