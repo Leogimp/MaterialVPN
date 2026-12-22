@@ -10,11 +10,9 @@ import com.materialvpn.core.domain.model.StoredProfile
 import com.materialvpn.core.domain.model.VlessProfile
 import com.materialvpn.core.domain.tunnel.TunnelStartResult
 import com.materialvpn.core.domain.tunnel.TunnelState
-import com.materialvpn.core.tunnel.engine.TunnelVpnService
 import com.materialvpn.testing.FakeConfigRepository
 import com.materialvpn.testing.FakeSettingsRepository
 import com.materialvpn.testing.FakeTunnelController
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -23,44 +21,37 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class NotificationConnectRequestorTest {
+class NotificationConnectStarterTest {
     private val testLink = "vless://00000000-0000-0000-0000-000000000000@example.com:443#Node"
-
-    private val notificationAction = TunnelVpnService.ACTION_NOTIFICATION_CONNECT
 
     @Test
     fun theNotificationActionStartsTheSelectedProfile() =
         runTest {
-            val controller = FakeTunnelController()
-            val repository = FakeConfigRepository()
-            repository.addManualLink(testLink)
+            val (controller, repository) = readySetup()
 
-            createRequestor(controller, repository).handle(notificationAction)
+            createStarter(controller, repository).connect()
 
             assertEquals(1, controller.startCalls.size)
         }
 
     @Test
-    fun unrelatedIntentsDoNothing() =
+    fun anActiveSessionIsLeftAlone() =
         runTest {
-            val controller = FakeTunnelController()
-            val repository = FakeConfigRepository()
-            repository.addManualLink(testLink)
+            val (controller, repository) = readySetup()
+            controller.publishState(TunnelState.CONNECTED)
 
-            createRequestor(controller, repository).handle("com.other.app.OPEN")
+            createStarter(controller, repository).connect()
 
             assertEquals(0, controller.startCalls.size)
         }
 
     @Test
-    fun anActiveSessionIsLeftAlone() =
+    fun aStoppingSessionIsLeftAlone() =
         runTest {
-            val controller = FakeTunnelController()
-            controller.publishState(TunnelState.CONNECTED)
-            val repository = FakeConfigRepository()
-            repository.addManualLink(testLink)
+            val (controller, repository) = readySetup()
+            controller.publishState(TunnelState.STOPPING)
 
-            createRequestor(controller, repository).handle(notificationAction)
+            createStarter(controller, repository).connect()
 
             assertEquals(0, controller.startCalls.size)
         }
@@ -68,19 +59,28 @@ class NotificationConnectRequestorTest {
     @Test
     fun anErrorStateIsResetBeforeTheRetry() =
         runTest {
-            val controller = FakeTunnelController()
+            val (controller, repository) = readySetup()
             controller.publishState(TunnelState.ERROR)
-            val repository = FakeConfigRepository()
-            repository.addManualLink(testLink)
 
-            createRequestor(controller, repository).handle(notificationAction)
+            createStarter(controller, repository).connect()
 
             assertEquals(1, controller.resetCalls)
             assertEquals(1, controller.startCalls.size)
         }
 
     @Test
-    fun aFlaggedProfileIsNotAutoConnected() =
+    fun withoutAnySelectedProfileNothingStarts() =
+        runTest {
+            val controller = FakeTunnelController()
+            val repository = FakeConfigRepository()
+
+            createStarter(controller, repository).connect()
+
+            assertEquals(0, controller.startCalls.size)
+        }
+
+    @Test
+    fun aFlaggedProfileOpensTheAppWithoutStarting() =
         runTest {
             val controller = FakeTunnelController()
             val repository = FakeConfigRepository()
@@ -108,42 +108,57 @@ class NotificationConnectRequestorTest {
                     selectedProfileId = ProfileId("profile-1"),
                 ),
             )
+            var appOpened = 0
 
-            createRequestor(controller, repository).handle(notificationAction)
+            createStarter(controller, repository).connect(openApp = { appOpened += 1 })
 
             assertEquals(0, controller.startCalls.size)
+            assertEquals(1, appOpened)
         }
 
     @Test
-    fun aGrantResumesThePendingConnect() =
+    fun missingConsentSurfacesTheSystemDialogWithoutOpeningTheApp() =
         runTest {
-            val controller = FakeTunnelController()
-            var attempt = 0
-            controller.startHandler = { _, _ ->
-                attempt += 1
-                if (attempt == 1) TunnelStartResult.NeedsVpnConsent else TunnelStartResult.Started
-            }
-            val repository = FakeConfigRepository()
-            repository.addManualLink(testLink)
-            val flow = VpnConsentFlow()
-            flow.attachLauncher { flow.onLauncherResult(true) }
+            val (controller, repository) = readySetup()
+            controller.startHandler = { _, _ -> TunnelStartResult.NeedsVpnConsent }
+            val launched = mutableListOf<Intent>()
 
-            createRequestor(controller, repository, flow).handle(notificationAction)
+            createStarter(controller, repository).connect(
+                consentDialogLauncher = { intent -> launched += intent },
+            )
 
-            assertEquals(2, controller.startCalls.size)
+            assertEquals(1, controller.startCalls.size)
+            assertEquals(1, launched.size)
         }
 
-    private fun TestScope.createRequestor(
+    @Test
+    fun consentWithoutADialogLauncherFallsBackToTheApp() =
+        runTest {
+            val (controller, repository) = readySetup()
+            controller.startHandler = { _, _ -> TunnelStartResult.NeedsVpnConsent }
+            var appOpened = 0
+
+            createStarter(controller, repository).connect(openApp = { appOpened += 1 })
+
+            assertEquals(1, controller.startCalls.size)
+            assertEquals(1, appOpened)
+        }
+
+    private fun readySetup(): Pair<FakeTunnelController, FakeConfigRepository> {
+        val controller = FakeTunnelController()
+        val repository = FakeConfigRepository()
+        repository.addManualLink(testLink)
+        return controller to repository
+    }
+
+    private fun TestScope.createStarter(
         controller: FakeTunnelController,
         repository: FakeConfigRepository,
-        consentFlow: VpnConsentFlow? = null,
-    ): NotificationConnectRequestor =
-        NotificationConnectRequestor(
+    ): NotificationConnectStarter =
+        NotificationConnectStarter(
             tunnelController = controller,
             configRepository = repository,
             settingsRepository = FakeSettingsRepository(),
-            consentFlow = consentFlow,
             consentIntentProvider = { Intent("android.net.VpnService") },
-            scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         )
 }

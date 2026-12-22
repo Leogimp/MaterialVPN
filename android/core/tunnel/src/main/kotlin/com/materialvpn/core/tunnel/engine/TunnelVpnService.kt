@@ -30,10 +30,10 @@ import java.util.concurrent.Executors
  * - tears the engine down on stop, engine-requested stop, or revocation;
  * - keeps the shade entry alive after a user disconnect: the entry is
  *   detached from the foreground lifecycle, flipped to a Disconnected state
- *   and stays swipeable, with a Connect action that reconnects through the
+ *   and stays swipeable, with a Connect action supplied by the app shell
+ *   that reconnects through the app's connect pipeline without opening the
  *   app (the start request, and with it the session secrets, is wiped on
- *   stop — the app applies the same consent and warning guard rails as any
- *   other connect);
+ *   stop);
  * - exposes two actions on the session notification: a state-dependent
  *   Connect-or-Disconnect toggle (Disconnect while a session is starting or
  *   live, Connect otherwise) and Hide, which removes the shade entry without
@@ -429,8 +429,10 @@ class TunnelVpnService : VpnService() {
     /**
      * Post-stop shade entry: Disconnected, swipeable (nothing runs anymore)
      * and with a Connect action. The service holds no start request after a
-     * stop, so the action opens the app and the app reconnects with the same
-     * consent and config-warning guard rails as any other connect.
+     * stop, so reconnecting runs through the app's connect pipeline — the
+     * app shell supplies its PendingIntent via
+     * [notificationConnectIntentProvider]; without one no Connect action is
+     * offered (tapping the entry itself still opens the app).
      */
     private fun buildDisconnectedNotification(): Notification {
         val builder =
@@ -439,22 +441,17 @@ class TunnelVpnService : VpnService() {
                 .setSmallIcon(R.drawable.ic_tunnel_notification)
                 .setContentTitle(SESSION_NAME)
                 .setContentText(getString(R.string.tunnel_notification_disconnected))
-        appOpenIntent(action = null)?.let { open ->
+        appOpenIntent()?.let { open ->
             builder.setContentIntent(activityIntent(open, REQUEST_CODE_OPEN))
         }
-        appOpenIntent(action = ACTION_NOTIFICATION_CONNECT)?.let { connect ->
-            builder.addAction(
-                0,
-                getString(R.string.tunnel_action_connect),
-                activityIntent(connect.addFlags(ACTIVITY_LAUNCH_FLAGS), REQUEST_CODE_NOTIFICATION_CONNECT),
-            )
+        notificationConnectIntentProvider?.invoke()?.let { connect ->
+            builder.addAction(0, getString(R.string.tunnel_action_connect), connect)
         }
         return builder.build()
     }
 
-    /** The app's launch intent, optionally stamped with the notification-handoff action. */
-    private fun appOpenIntent(action: String?): Intent? =
-        packageManager.getLaunchIntentForPackage(packageName)?.apply { action?.let(::setAction) }
+    /** The app's launch intent for the entry body (open the app). */
+    private fun appOpenIntent(): Intent? = packageManager.getLaunchIntentForPackage(packageName)
 
     private fun activityIntent(
         intent: Intent,
@@ -526,12 +523,15 @@ class TunnelVpnService : VpnService() {
         const val ACTION_HIDE = "com.materialvpn.core.tunnel.action.HIDE"
 
         /**
-         * Action stamped on the app launch intent behind the Disconnected
-         * entry's Connect action. The service cannot reconnect after a stop
-         * (the start request is wiped on teardown), so the app receives this
-         * intent and finishes the connect with its own consent handling.
+         * Set by the app shell: produces the PendingIntent for the
+         * Disconnected entry's Connect action, so a tap runs the app's
+         * connect pipeline (selected profile, consent, settings) without
+         * opening the app. The service cannot reconnect on its own — the
+         * start request, and with it the session secrets, is wiped on
+         * teardown. Null: the entry carries no Connect action.
          */
-        const val ACTION_NOTIFICATION_CONNECT = "com.materialvpn.core.tunnel.action.NOTIFICATION_CONNECT"
+        @Volatile
+        var notificationConnectIntentProvider: (() -> PendingIntent?)? = null
 
         private const val CHANNEL_ID = "tunnel"
         private const val CHANNEL_NAME = "VPN tunnel"
@@ -548,16 +548,6 @@ class TunnelVpnService : VpnService() {
         private const val REQUEST_CODE_CONNECT = 12
         private const val REQUEST_CODE_DISCONNECT = 13
         private const val REQUEST_CODE_HIDE = 14
-        private const val REQUEST_CODE_NOTIFICATION_CONNECT = 15
-
-        /**
-         * Launch flags for the Disconnected entry's Connect activity: reuse
-         * the app's task instead of stacking a second MainActivity on it.
-         */
-        private const val ACTIVITY_LAUNCH_FLAGS =
-            Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP
 
         private const val READINESS_PROBES = 20
         private const val PROBE_INTERVAL_MILLIS = 500L
