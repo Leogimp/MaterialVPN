@@ -15,7 +15,6 @@ import com.materialvpn.testing.FakeSettingsRepository
 import com.materialvpn.testing.FakeTunnelController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
