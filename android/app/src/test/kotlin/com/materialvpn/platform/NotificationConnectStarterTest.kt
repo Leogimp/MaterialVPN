@@ -143,7 +143,7 @@ class NotificationConnectStarterTest {
             assertEquals(1, appOpened)
         }
 
-    private fun readySetup(): Pair<FakeTunnelController, FakeConfigRepository> {
+    private suspend fun readySetup(): Pair<FakeTunnelController, FakeConfigRepository> {
         val controller = FakeTunnelController()
         val repository = FakeConfigRepository()
         repository.addManualLink(testLink)
