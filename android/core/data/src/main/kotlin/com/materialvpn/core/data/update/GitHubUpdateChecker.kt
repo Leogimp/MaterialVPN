@@ -96,7 +96,11 @@ class GitHubUpdateChecker(
         fun parseVersion(version: String?): List<Int>? {
             if (version.isNullOrBlank()) return null
             val match = versionPattern.findAll(version.trim()).lastOrNull() ?: return null
-            return match.value.split('.').take(3).map { part -> part.toIntOrNull() ?: return null }
+            return match
+                .value
+                .split('.')
+                .take(3)
+                .map { part -> part.toIntOrNull() ?: return null }
         }
 
         /** True when [latest] is a strictly newer X.Y.Z than [current]. */
