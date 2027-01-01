@@ -50,6 +50,9 @@ public partial class MainWindow : Window
         // restored from tray, refocused) the one-time data-collection prompt
         // can pop up if it has been queued
         Activated += (_, _) => ViewModel.NotifyWindowShown();
+        // Loaded fires exactly once per launch: quietly check GitHub for a new
+        // release (if the Settings toggle is on). Tray restores don't re-run it.
+        Loaded += async (_, _) => await ViewModel.RunStartupUpdateCheckAsync();
 
         _tray.UpdateState(ViewModel.IsBusy, ViewModel.IsConnected, ViewModel.HasError);
         _tray.Show();

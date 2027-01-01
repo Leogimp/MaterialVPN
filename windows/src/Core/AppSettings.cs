@@ -47,6 +47,10 @@ public sealed class AppSettings
     /// declined): never pop it up again.</summary>
     public bool TelemetryPrompted { get; set; } = false;
 
+    /// <summary>Check GitHub for a newer release every time the app cold-starts.
+    /// On by default; the Settings page can turn it off.</summary>
+    public bool UpdatesEnabled { get; set; } = true;
+
     private static string FilePath => Path.Combine(AppPaths.DataDirectory, "settings.json");
 
     public static AppSettings Load()

@@ -113,6 +113,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private int _updateInFlight;
 
     private bool _isTelemetryPromptOpen;
+    private bool _isCheckingUpdates;
+    private bool _isUpdateAvailable;
+    private string _updateStatusText = "";
+    private bool _startupUpdateCheckDone;
 
     /// <summary>Working connections before the one-time "help us improve"
     /// data-collection prompt is queued for the next time the window is shown.</summary>
@@ -149,6 +153,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
             _ => Volatile.Read(ref _updateInFlight) == 0);
         PingCommand = new RelayCommand(_ => Ping());
         SaveSettingsCommand = new RelayCommand(_ => SaveSettings());
+        CheckForUpdatesCommand = new RelayCommand(async _ => await CheckForUpdatesAsync(manual: true),
+            _ => !_isCheckingUpdates);
+        OpenReleasesCommand = new RelayCommand(_ => UpdateService.OpenReleasesPage());
         PurchaseCommand = new RelayCommand(_ => OpenPurchase(),
             _ => SelectedTier != null && !(IsSubscribed && SelectedTier.Id == _settings.ActivePlanId));
         ConfirmPurchaseCommand = new RelayCommand(async _ => await ConfirmPurchaseAsync(), _ => !_purchaseBusy);
@@ -513,6 +520,95 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    // ----- updates (GitHub release check) -----
+
+    /// <summary>Automatic update check on every fresh launch. Saves immediately;
+    /// the manual "Check for updates" button works regardless of this toggle.</summary>
+    public bool UpdatesEnabled
+    {
+        get => _settings.UpdatesEnabled;
+        set
+        {
+            if (_settings.UpdatesEnabled == value) return;
+            _settings.UpdatesEnabled = value;
+            _settings.Save();
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UpdatesEnabled)));
+            UpdateStatusText = value ? "Update checks on launch enabled" : "Update checks on launch disabled";
+        }
+    }
+
+    public bool IsCheckingUpdates
+    {
+        get => _isCheckingUpdates;
+        private set
+        {
+            _isCheckingUpdates = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsCheckingUpdates)));
+            CommandManager.InvalidateRequerySuggested(); // re-enable/disable the check button
+        }
+    }
+
+    public bool IsUpdateAvailable
+    {
+        get => _isUpdateAvailable;
+        private set { _isUpdateAvailable = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsUpdateAvailable))); }
+    }
+
+    /// <summary>Result line under the "Check for updates" button in Settings.</summary>
+    public string UpdateStatusText
+    {
+        get => _updateStatusText;
+        private set { _updateStatusText = value ?? ""; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UpdateStatusText))); }
+    }
+
+    public string AppVersionText => "Material VPN " + UpdateService.CurrentVersion();
+
+    /// <summary>
+    /// Called once from MainWindow.Loaded, i.e. on a fresh launch (never again
+    /// on tray restores / refocuses). When the toggle is on, quietly checks
+    /// GitHub for a newer release and mentions it on the status line.
+    /// </summary>
+    public async Task RunStartupUpdateCheckAsync()
+    {
+        if (_startupUpdateCheckDone) return;
+        _startupUpdateCheckDone = true;
+        if (!_settings.UpdatesEnabled) return;
+        await CheckForUpdatesAsync(manual: false);
+    }
+
+    private async Task CheckForUpdatesAsync(bool manual)
+    {
+        if (_isCheckingUpdates) return;
+        IsCheckingUpdates = true;
+        try
+        {
+            UpdateStatusText = "Checking for updates…";
+            var latest = await UpdateService.CheckLatestAsync();
+            if (latest == null)
+            {
+                // A failed startup check stays silent; a failed manual check tells the user.
+                IsUpdateAvailable = false;
+                UpdateStatusText = manual ? "Couldn't check for updates — GitHub unreachable" : "";
+                return;
+            }
+            if (UpdateService.IsNewerVersion(latest.Version, UpdateService.CurrentVersion()))
+            {
+                IsUpdateAvailable = true;
+                UpdateStatusText = "Update available: v" + latest.Version + " — download from GitHub";
+                Status = "Update available: v" + latest.Version + " — see Settings";
+            }
+            else
+            {
+                IsUpdateAvailable = false;
+                UpdateStatusText = "You're up to date (v" + UpdateService.CurrentVersion() + ")";
+            }
+        }
+        finally
+        {
+            IsCheckingUpdates = false;
+        }
+    }
+
     // ----- add config panel -----
 
     public bool IsAddOpen
@@ -664,6 +760,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand UpdateCommand { get; }
     public ICommand PingCommand { get; }
     public ICommand SaveSettingsCommand { get; }
+    public ICommand CheckForUpdatesCommand { get; }
+    public ICommand OpenReleasesCommand { get; }
     public ICommand DeleteNodeCommand { get; }
     public ICommand ConnectNodeCommand { get; }
     public ICommand SelectPageCommand { get; }
