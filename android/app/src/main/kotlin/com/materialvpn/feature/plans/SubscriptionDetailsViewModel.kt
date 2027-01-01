@@ -252,7 +252,12 @@ class SubscriptionDetailsViewModel(
     ): Long {
         val daySeed = System.currentTimeMillis() / DAY_MS
         val seed = Math.abs(daySeed * 31L + planId.hashCode())
-        val fraction = MIN_USAGE_FRACTION + (seed % USAGE_SPAN) / USAGE_SPAN.toDouble()
+        // Scaled so the fraction stays inside [MIN, MAX]: a plain
+        // `MIN + seed % SPAN / SPAN` could exceed 100% on some days and pin
+        // the usage ring at full.
+        val fraction =
+            MIN_USAGE_FRACTION +
+                (seed % USAGE_SPAN) / USAGE_SPAN * (MAX_USAGE_FRACTION - MIN_USAGE_FRACTION)
         return (capBytes * fraction).toLong()
     }
 
@@ -289,6 +294,7 @@ class SubscriptionDetailsViewModel(
         const val DEMO_PAYMENT_METHOD = "Visa •• 4242"
 
         const val MIN_USAGE_FRACTION = 0.08
+        const val MAX_USAGE_FRACTION = 0.86
         const val USAGE_SPAN = 780.0
         const val MIN_SESSION_FRACTION = 0.25
         const val SESSION_FRACTION_SPAN = 500.0
