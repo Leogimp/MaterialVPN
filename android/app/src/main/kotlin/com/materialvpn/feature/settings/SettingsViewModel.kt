@@ -2,6 +2,7 @@ package com.materialvpn.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.materialvpn.core.data.update.UpdateCheckResult
 import com.materialvpn.core.domain.model.AppSettings
 import com.materialvpn.core.domain.model.SettingsValidator
 import com.materialvpn.core.domain.model.ThemeColor
@@ -24,6 +25,10 @@ class SettingsViewModel(
     val dataDirectory: String,
     /** Live dispatch of the notification preference to a running tunnel. */
     private val onNotificationPreferenceChanged: (Boolean) -> Unit = {},
+    /** Shared launch/manual update-check outcome from the app container. */
+    private val updateState: StateFlow<UpdateCheckResult?>? = null,
+    /** Runs a manual update check (also publishes into the shared update state). */
+    private val checkForUpdates: (suspend () -> UpdateCheckResult)? = null,
 ) : ViewModel() {
     private val _state =
         MutableStateFlow(
@@ -61,6 +66,7 @@ class SettingsViewModel(
                                 customDnsText = if (hasLoaded) current.customDnsText else settings.customDnsServers,
                                 telemetryEnabled = settings.telemetryEnabled,
                                 showNotification = settings.showNotification,
+                                checkForUpdatesOnLaunch = settings.checkForUpdatesOnLaunch,
                                 selectedThemeColor = settings.themeColor,
                             )
                         }
@@ -73,6 +79,13 @@ class SettingsViewModel(
                 }
             }
         }
+        // Mirror the shared launch/manual update-check outcome into the UI
+        // state, so a result that arrives while this screen is open is shown.
+        updateState?.let { shared ->
+            viewModelScope.launch {
+                shared.collect { result -> _state.update { it.copy(updateCheck = result) } }
+            }
+        }
     }
 
     fun onEvent(event: SettingsEvent) {
@@ -83,6 +96,8 @@ class SettingsViewModel(
             is SettingsEvent.CustomDnsChanged -> _state.update { it.copy(customDnsText = event.value) }
             is SettingsEvent.TelemetryToggled -> onTelemetryToggled(event.enabled)
             is SettingsEvent.ShowNotificationToggled -> onShowNotificationToggled(event.enabled)
+            is SettingsEvent.CheckOnLaunchToggled -> onCheckOnLaunchToggled(event.enabled)
+            SettingsEvent.CheckForUpdatesClicked -> checkForUpdatesNow()
             is SettingsEvent.ThemeColorSelected -> onThemeColorSelected(event.color)
             SettingsEvent.Save -> save()
             SettingsEvent.DismissMessage -> _state.update { it.copy(message = null) }
@@ -125,6 +140,58 @@ class SettingsViewModel(
                         )
                     }
                 }
+            }
+    }
+
+    /**
+     * Update check on every fresh launch: saved immediately on top of the
+     * repository's current settings, mirroring the other immediate-save
+     * toggles. The manual "Check for updates" button stays available no
+     * matter what this is set to.
+     */
+    private var updateToggleJob: Job? = null
+
+    private var updateCheckJob: Job? = null
+
+    private fun onCheckOnLaunchToggled(enabled: Boolean) {
+        if (_state.value.checkForUpdatesOnLaunch == enabled) return
+        _state.update { it.copy(checkForUpdatesOnLaunch = enabled) }
+        updateToggleJob?.cancel()
+        updateToggleJob =
+            viewModelScope.launch {
+                val current = settingsRepository.state.value
+                val result =
+                    if (current is SettingsDataState.Ready) {
+                        settingsRepository.save(current.settings.copy(checkForUpdatesOnLaunch = enabled))
+                    } else {
+                        SettingsSaveResult.Failure(DataFailure.IO_ERROR)
+                    }
+                if (result is SettingsSaveResult.Failure) {
+                    _state.update {
+                        it.copy(
+                            // Revert the optimistic toggle when the save failed.
+                            checkForUpdatesOnLaunch = !enabled,
+                            message = ScreenMessage(ScreenMessageKey.SAVE_FAILED, ScreenMessageTone.ERROR),
+                        )
+                    }
+                }
+            }
+    }
+
+    /**
+     * Manual "Check for updates": runs the shared check even when the launch
+     * toggle is off, and reports checking/up to date/available/unreachable in
+     * the Updates card.
+     */
+    private fun checkForUpdatesNow() {
+        if (_state.value.updateCheck is UpdateCheckResult.Checking) return
+        if (checkForUpdates == null) return
+        updateCheckJob?.cancel()
+        updateCheckJob =
+            viewModelScope.launch {
+                _state.update { it.copy(updateCheck = UpdateCheckResult.Checking) }
+                val result = checkForUpdates?.invoke() ?: UpdateCheckResult.Unreachable
+                _state.update { it.copy(updateCheck = result) }
             }
     }
 

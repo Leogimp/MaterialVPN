@@ -100,6 +100,8 @@ data class SnapshotSettings(
     val telemetryPrompted: Boolean = false,
     /** Tunnel status entry in the shade; off removes every entry. */
     val showNotification: Boolean = true,
+    /** Check GitHub for a newer release on every process start. */
+    val checkForUpdatesOnLaunch: Boolean = true,
 )
 
 /**

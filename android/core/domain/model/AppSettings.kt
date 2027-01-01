@@ -96,6 +96,12 @@ data class AppSettings(
      * entry.
      */
     val showNotification: Boolean = true,
+    /**
+     * Check GitHub for a newer release every time the app process starts.
+     * On by default; the Settings page can turn it off. Parity with the
+     * Windows client's "check on every launch" toggle.
+     */
+    val checkForUpdatesOnLaunch: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_TELEMETRY_ENDPOINT = "https://telem.localcon.space"
