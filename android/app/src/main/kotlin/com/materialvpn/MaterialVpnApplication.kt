@@ -34,5 +34,8 @@ class MaterialVpnApplication : Application() {
                 PendingIntent.FLAG_IMMUTABLE,
             )
         }
+        // Quietly check GitHub for a newer release on every fresh launch
+        // (gated by the "check on every launch" Settings toggle).
+        appGraph.container.maybeCheckForUpdatesOnLaunch()
     }
 }

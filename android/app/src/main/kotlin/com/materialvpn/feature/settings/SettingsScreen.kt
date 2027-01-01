@@ -3,7 +3,9 @@ package com.materialvpn.feature.settings
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
@@ -60,6 +62,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.materialvpn.R
+import com.materialvpn.core.data.update.UpdateCheckResult
 import com.materialvpn.core.domain.model.DnsMode
 import com.materialvpn.core.domain.model.ThemeColor
 import com.materialvpn.core.domain.model.TunStack
@@ -117,6 +120,7 @@ fun SettingsScreen(
                 )
             }
             ProtelemetryCard(state = state, onEvent = onEvent)
+            UpdatesCard(state = state, onEvent = onEvent)
             AboutCard(state = state)
         }
     }
@@ -311,6 +315,101 @@ private fun ProtelemetryCard(
         }
     }
 }
+
+/**
+ * Update-check card mirroring the Windows "Updates" card: a "check on every
+ * launch" switch plus a manual "Check for updates" button, and a "Download
+ * update" button while a newer release exists (opens the GitHub releases page
+ * in the browser — nothing is ever installed from inside the app).
+ */
+@Composable
+private fun UpdatesCard(
+    state: SettingsUiState,
+    onEvent: (SettingsEvent) -> Unit,
+) {
+    val context = LocalContext.current
+    VpnCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.settings_updates_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.settings_updates_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = Dimens.CardContentGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.settings_updates_check_toggle),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = state.checkForUpdatesOnLaunch,
+                onCheckedChange = { enabled -> onEvent(SettingsEvent.CheckOnLaunchToggled(enabled)) },
+            )
+        }
+        val isChecking = state.updateCheck is UpdateCheckResult.Checking
+        Button(
+            onClick = { onEvent(SettingsEvent.CheckForUpdatesClicked) },
+            enabled = !isChecking,
+            modifier =
+                Modifier
+                    .padding(top = Dimens.CardContentGap)
+                    .fillMaxWidth(),
+        ) {
+            Text(text = stringResource(R.string.settings_updates_check))
+        }
+        val available = state.updateCheck as? UpdateCheckResult.Available
+        if (available != null) {
+            Button(
+                onClick = { openInBrowser(context, available.releaseUrl) },
+                modifier =
+                    Modifier
+                        .padding(top = 8.dp)
+                        .fillMaxWidth(),
+            ) {
+                Text(text = stringResource(R.string.settings_updates_download))
+            }
+        }
+        state.updateCheck?.let { result ->
+            Text(
+                text = updateStatusText(result),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier =
+                    Modifier
+                        .padding(top = 8.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
+/** Opens the GitHub releases page in the browser; silently ignored when no browser exists. */
+private fun openInBrowser(
+    context: Context,
+    url: String,
+) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+}
+
+@Composable
+private fun updateStatusText(result: UpdateCheckResult): String =
+    when (result) {
+        UpdateCheckResult.Checking -> stringResource(R.string.settings_updates_checking)
+        UpdateCheckResult.Unreachable -> stringResource(R.string.settings_updates_unreachable)
+        is UpdateCheckResult.UpToDate -> stringResource(R.string.settings_updates_up_to_date, result.currentVersion)
+        is UpdateCheckResult.Available -> stringResource(R.string.settings_updates_available, result.latestVersion)
+    }
 
 /** About rows mirroring the Windows card: app identity and the data folder. */
 @Composable

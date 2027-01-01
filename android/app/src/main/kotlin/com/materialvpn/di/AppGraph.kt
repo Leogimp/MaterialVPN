@@ -77,6 +77,8 @@ class AppGraph(
                     appVersion = appVersion,
                     dataDirectory = dataDirectory,
                     onNotificationPreferenceChanged = container::applyNotificationPreference,
+                    updateState = container.updateState,
+                    checkForUpdates = container::checkForUpdates,
                 )
             }
         }

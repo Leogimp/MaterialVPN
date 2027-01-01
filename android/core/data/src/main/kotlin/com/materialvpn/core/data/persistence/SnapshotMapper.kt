@@ -41,6 +41,7 @@ fun AppDataSnapshot.toSettings(): AppSettings =
         successfulConnections = settings.successfulConnections,
         telemetryPrompted = settings.telemetryPrompted,
         showNotification = settings.showNotification,
+        checkForUpdatesOnLaunch = settings.checkForUpdatesOnLaunch,
     )
 
 fun buildSnapshot(
@@ -70,6 +71,7 @@ fun buildSnapshot(
                 successfulConnections = settings.successfulConnections,
                 telemetryPrompted = settings.telemetryPrompted,
                 showNotification = settings.showNotification,
+                checkForUpdatesOnLaunch = settings.checkForUpdatesOnLaunch,
             ),
     )
 
